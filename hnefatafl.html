@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hnefatafl — Le Jeu du Roi</title>
+<meta name="game-title" content="Hnefatafl — Le Jeu du Roi">
+<meta name="game-description" content="Jeu de plateau viking 11×11 : les Assiégeants contre le Roi et ses Défenseurs. Deux joueurs en local, ou seul contre une IA à trois niveaux.">
+<meta name="game-emoji" content="🛡️">
+<meta name="game-tags" content="Plateau,2 joueurs,IA">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --void:#0a0806;
+    --void2:#15100a;
+    --wood-dark:#241708;
+    --wood-mid:#3d2812;
+    --wood-light:#57381b;
+    --square-light:#6e4d2a;
+    --square-dark:#4b331b;
+    --square-edge:#2f2010;
+    --gold:#c9973f;
+    --gold-bright:#eec876;
+    --bone:#ece0c4;
+    --bone-shade:#b8a97e;
+    --iron:#1c1a19;
+    --iron-edge:#413a35;
+    --blood:#7c3630;
+    --ink:#e7dac0;
+    --ink-dim:#a99a7c;
+    --parchment:#e8d9ae;
+    --parchment-dark:#cdb87f;
+    --cell: clamp(26px, 7.2vw, 46px);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(ellipse at 20% 0%, rgba(120,80,30,0.12), transparent 55%),
+      radial-gradient(ellipse at 80% 100%, rgba(120,80,30,0.10), transparent 55%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 3px),
+      linear-gradient(180deg, var(--void2), var(--void) 60%);
+    color:var(--ink);
+    font-family:'IM Fell English', Georgia, serif;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:28px 14px 60px;
+  }
+
+  header{ text-align:center; margin-bottom:6px; }
+  h1{
+    font-family:'Cinzel', serif;
+    font-weight:800;
+    letter-spacing:0.24em;
+    font-size:clamp(1.7rem, 5vw, 2.6rem);
+    margin:0;
+    background:linear-gradient(180deg, var(--gold-bright), var(--gold) 60%, #8a611f);
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+    text-shadow:0 2px 18px rgba(201,151,63,0.25);
+  }
+  .subtitle{
+    font-style:italic;
+    color:var(--ink-dim);
+    letter-spacing:0.04em;
+    margin:6px 0 0;
+    font-size:0.95rem;
+  }
+  .divider{
+    width:min(420px, 80vw);
+    height:1px;
+    margin:16px auto 4px;
+    background:linear-gradient(90deg, transparent, var(--gold) 50%, transparent);
+    opacity:0.6;
+  }
+
+  .setup-bar{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:22px;
+    flex-wrap:wrap;
+    margin-top:14px;
+    font-family:'IM Fell English SC', serif;
+    font-size:0.82rem;
+    letter-spacing:0.04em;
+    color:var(--ink-dim);
+  }
+  .setup-bar label{
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    align-items:center;
+  }
+  .setup-bar select{
+    font-family:'IM Fell English', Georgia, serif;
+    background:linear-gradient(180deg, var(--wood-mid), var(--wood-dark));
+    color:var(--gold-bright);
+    border:1px solid var(--gold);
+    padding:5px 10px;
+    border-radius:2px;
+    font-size:0.95rem;
+    cursor:pointer;
+  }
+  .setup-bar select:focus-visible{
+    outline:2px solid var(--gold-bright);
+    outline-offset:2px;
+  }
+  .setup-bar .hidden-setting{ display:none; }
+  .setup-bar .hidden-setting.visible{ display:flex; }
+
+  .status-bar{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:18px;
+    flex-wrap:wrap;
+    margin:16px 0 20px;
+    font-family:'IM Fell English SC', serif;
+    font-size:0.95rem;
+    letter-spacing:0.02em;
+  }
+  .status-message{
+    padding:8px 18px;
+    border:1px solid var(--gold);
+    border-radius:2px;
+    background:rgba(201,151,63,0.08);
+    color:var(--gold-bright);
+    min-width:260px;
+    text-align:center;
+    box-shadow: inset 0 0 12px rgba(201,151,63,0.08);
+  }
+  .status-message.win{
+    background:rgba(201,151,63,0.18);
+    box-shadow:0 0 22px rgba(201,151,63,0.35), inset 0 0 12px rgba(201,151,63,0.12);
+  }
+
+  .counters{ display:flex; gap:14px; }
+  .counter{ display:flex; align-items:center; gap:6px; opacity:0.9; }
+  .counter .dot{
+    width:13px; height:13px; border-radius:50%;
+    display:inline-block; border:1px solid rgba(0,0,0,0.4);
+  }
+  .dot.attacker{ background:radial-gradient(circle at 35% 30%, #4a4644, var(--iron)); }
+  .dot.defender{ background:radial-gradient(circle at 35% 30%, #fff7e0, var(--bone-shade)); }
+
+  button.rune-btn{
+    font-family:'IM Fell English SC', serif;
+    background:linear-gradient(180deg, var(--wood-mid), var(--wood-dark));
+    color:var(--gold-bright);
+    border:1px solid var(--gold);
+    padding:7px 16px;
+    border-radius:2px;
+    cursor:pointer;
+    letter-spacing:0.06em;
+    font-size:0.85rem;
+    transition:box-shadow 0.2s, transform 0.1s;
+  }
+  button.rune-btn:hover{ box-shadow:0 0 12px rgba(201,151,63,0.45); }
+  button.rune-btn:active{ transform:translateY(1px); }
+  button.rune-btn:focus-visible, .cell:focus-visible{
+    outline:2px solid var(--gold-bright);
+    outline-offset:2px;
+  }
+
+  .board-frame{
+    padding:14px;
+    background:
+      linear-gradient(160deg, var(--wood-light), var(--wood-dark) 70%);
+    border:2px solid var(--square-edge);
+    border-radius:4px;
+    box-shadow:
+      0 0 0 6px var(--void2),
+      0 0 40px rgba(0,0,0,0.6),
+      0 18px 50px rgba(0,0,0,0.55),
+      inset 0 0 30px rgba(0,0,0,0.35);
+  }
+
+  .rune-row-top{
+    display:grid;
+    grid-template-columns: repeat(11, var(--cell));
+    justify-content:center;
+    margin-bottom:4px;
+  }
+  .rune-col-left{
+    display:grid;
+    grid-template-rows: repeat(11, var(--cell));
+  }
+  .rune-label{
+    display:flex; align-items:center; justify-content:center;
+    color:var(--gold);
+    font-size:calc(var(--cell) * 0.34);
+    opacity:0.55;
+    font-family:'Cinzel', serif;
+  }
+  .board-with-labels{
+    display:flex;
+  }
+  .board-rows{ display:flex; flex-direction:column; }
+
+  .board{
+    display:grid;
+    grid-template-columns: repeat(11, var(--cell));
+    grid-template-rows: repeat(11, var(--cell));
+    box-shadow:0 0 0 3px var(--square-edge);
+    transition:opacity 0.2s;
+  }
+  .board.thinking{
+    opacity:0.82;
+    cursor:wait;
+    pointer-events:none;
+  }
+  .board.thinking .cell{ cursor:wait; }
+
+  .cell{
+    width:var(--cell); height:var(--cell);
+    display:flex; align-items:center; justify-content:center;
+    position:relative;
+    cursor:pointer;
+    background:var(--square-dark);
+  }
+  .cell.light{ background:var(--square-light); }
+  .cell::after{
+    content:"";
+    position:absolute; inset:0;
+    background:repeating-linear-gradient(100deg, rgba(0,0,0,0.05) 0 2px, transparent 2px 6px);
+    pointer-events:none;
+  }
+  .cell.corner{
+    background:radial-gradient(circle, rgba(201,151,63,0.28), var(--square-dark) 70%);
+  }
+  .cell.corner .rune-mark{
+    position:absolute; font-size:calc(var(--cell)*0.5);
+    color:var(--gold); opacity:0.5; font-family:'Cinzel',serif; pointer-events:none;
+  }
+  .cell.throne{
+    background:radial-gradient(circle, rgba(201,151,63,0.22), var(--square-mid, var(--square-light)) 72%);
+  }
+  .cell.throne .rune-mark{
+    position:absolute; font-size:calc(var(--cell)*0.55);
+    color:var(--gold); opacity:0.35; font-family:'Cinzel',serif; pointer-events:none;
+  }
+
+  .cell.selected{
+    box-shadow: inset 0 0 0 3px var(--gold-bright), 0 0 12px rgba(238,200,118,0.6);
+    z-index:2;
+  }
+  .cell.legal::before{
+    content:"";
+    position:absolute;
+    width:calc(var(--cell)*0.26);
+    height:calc(var(--cell)*0.26);
+    border-radius:50%;
+    background:rgba(238,200,118,0.75);
+    box-shadow:0 0 8px rgba(238,200,118,0.6);
+  }
+  .cell.last-from{ box-shadow: inset 0 0 0 2px rgba(238,200,118,0.35); }
+  .cell.last-to{ box-shadow: inset 0 0 0 2px rgba(238,200,118,0.6); }
+
+  .piece{
+    width:calc(var(--cell)*0.78);
+    height:calc(var(--cell)*0.78);
+    border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Cinzel', serif;
+    font-size:calc(var(--cell)*0.4);
+    position:relative;
+    transition:transform 0.15s ease;
+    user-select:none;
+  }
+  .cell:hover .piece{ transform:scale(1.06); }
+
+  .piece.attacker{
+    background:radial-gradient(circle at 32% 28%, #4d4844, var(--iron) 70%);
+    border:1px solid var(--iron-edge);
+    color:var(--blood);
+    box-shadow:0 3px 6px rgba(0,0,0,0.6), inset 0 1px 2px rgba(255,255,255,0.08);
+  }
+  .piece.defender{
+    background:radial-gradient(circle at 32% 28%, #fff7e2, var(--bone-shade) 75%);
+    border:1px solid #8f7d54;
+    color:#4b3a1e;
+    box-shadow:0 3px 6px rgba(0,0,0,0.5), inset 0 1px 2px rgba(255,255,255,0.4);
+  }
+  .piece.king{
+    background:radial-gradient(circle at 32% 28%, var(--gold-bright), var(--gold) 65%, #7a5a20);
+    border:1px solid #8a611f;
+    color:#3b2a0c;
+    box-shadow:0 0 14px rgba(238,200,118,0.55), 0 3px 6px rgba(0,0,0,0.5), inset 0 1px 2px rgba(255,255,255,0.5);
+    animation:king-glow 3.2s ease-in-out infinite;
+  }
+  @keyframes king-glow{
+    0%,100%{ box-shadow:0 0 10px rgba(238,200,118,0.4), 0 3px 6px rgba(0,0,0,0.5); }
+    50%{ box-shadow:0 0 20px rgba(238,200,118,0.75), 0 3px 6px rgba(0,0,0,0.5); }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .piece.king{ animation:none; }
+    .piece, button.rune-btn{ transition:none; }
+  }
+
+  .piece.flash{
+    animation:flash-cap 0.26s ease-in-out;
+  }
+  @keyframes flash-cap{
+    0%{ filter:brightness(1); }
+    50%{ filter:brightness(2.4) saturate(0.3); transform:scale(1.15); }
+    100%{ filter:brightness(1); opacity:0; }
+  }
+
+  details.rules{
+    margin-top:34px;
+    width:min(620px, 92vw);
+    background:linear-gradient(180deg, var(--parchment), var(--parchment-dark));
+    color:#3a2c14;
+    border-radius:3px;
+    box-shadow:0 12px 30px rgba(0,0,0,0.5), 0 0 0 1px #8a6f3a;
+    padding:4px 20px 6px;
+  }
+  details.rules summary{
+    cursor:pointer;
+    font-family:'Cinzel', serif;
+    font-weight:700;
+    letter-spacing:0.1em;
+    padding:12px 0;
+    font-size:0.95rem;
+    color:#4b3510;
+  }
+  details.rules[open] summary{ border-bottom:1px solid rgba(74,53,16,0.25); margin-bottom:8px; }
+  details.rules h3{
+    font-family:'Cinzel', serif;
+    font-size:0.88rem;
+    letter-spacing:0.05em;
+    margin:14px 0 4px;
+    color:#5a3f14;
+  }
+  details.rules p, details.rules li{ font-size:0.95rem; line-height:1.5; margin:4px 0; }
+  details.rules ul{ padding-left:22px; margin:6px 0 14px; }
+
+  footer.attribution{
+    margin-top:24px;
+    font-size:0.78rem;
+    color:var(--ink-dim);
+    opacity:0.6;
+    letter-spacing:0.05em;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>HNEFATAFL</h1>
+  <p class="subtitle">Le combat pour le trône du Roi Viking</p>
+</header>
+<div class="divider"></div>
+
+<div class="setup-bar">
+  <label>Mode
+    <select id="modeSelect">
+      <option value="pvp">2 joueurs (local)</option>
+      <option value="ai">Contre l'ordinateur</option>
+    </select>
+  </label>
+  <label id="sideLabel" class="hidden-setting">Votre camp
+    <select id="sideSelect">
+      <option value="defenders" selected>Défenseurs (Roi)</option>
+      <option value="attackers">Assiégeants</option>
+    </select>
+  </label>
+  <label id="diffLabel" class="hidden-setting">Difficulté
+    <select id="diffSelect">
+      <option value="facile">Facile</option>
+      <option value="normal" selected>Normale</option>
+      <option value="difficile">Difficile</option>
+    </select>
+  </label>
+</div>
+
+<div class="status-bar">
+  <div class="status-message" id="statusMsg">Aux Assiégeants de jouer.</div>
+  <div class="counters">
+    <div class="counter"><span class="dot attacker"></span><span id="capDef">0</span> défenseurs tombés</div>
+    <div class="counter"><span class="dot defender"></span><span id="capAtt">0</span> assiégeants tombés</div>
+  </div>
+  <button class="rune-btn" id="restartBtn">↻ Nouvelle partie</button>
+</div>
+
+<div class="board-frame">
+  <div class="rune-row-top" id="runeTop"></div>
+  <div class="board-with-labels">
+    <div class="rune-col-left" id="runeLeft"></div>
+    <div class="board" id="board" role="grid" aria-label="Plateau de Hnefatafl 11 par 11"></div>
+  </div>
+</div>
+
+<details class="rules">
+  <summary>⚜ Les Runes du Jeu — règles complètes</summary>
+  <h3>But du jeu</h3>
+  <p><strong>Les Assiégeants (pièces sombres)</strong> doivent capturer le Roi avant qu'il ne s'échappe.</p>
+  <p><strong>Les Défenseurs (pièces claires, menés par le Roi doré)</strong> doivent faire fuir le Roi jusqu'à l'un des quatre coins du plateau.</p>
+
+  <h3>Déplacement</h3>
+  <p>Chaque pièce se déplace comme une tour aux échecs : en ligne droite, horizontalement ou verticalement, sur autant de cases libres qu'elle le souhaite. Aucune pièce ne peut sauter par-dessus une autre.</p>
+  <p>Le trône central et les quatre coins sont des cases sacrées : seul le Roi peut s'y arrêter. Les autres pièces peuvent passer par-dessus une case sacrée vide, mais jamais s'y poser.</p>
+
+  <h3>Capture</h3>
+  <p>Une pièce ennemie est capturée lorsqu'elle se retrouve prise en étau entre deux de vos pièces (ou une pièce et une case sacrée hostile) sur une même ligne, immédiatement après votre déplacement. Se glisser volontairement entre deux pièces adverses est sans danger — seul un mouvement actif déclenche une capture.</p>
+  <p><strong>Le Roi ne participe jamais à une capture</strong> : il ne peut ni encercler un assiégeant en se déplaçant à ses côtés, ni servir de pièce d'appui pour aider les défenseurs à en capturer un. Seuls les défenseurs ordinaires capturent.</p>
+
+  <h3>Capturer le Roi</h3>
+  <p>Le Roi doit être encerclé sur ses <strong>quatre côtés</strong> pour tomber. Le bord du plateau et le trône vide comptent comme hostiles contre lui — mais jamais une pièce ordinaire.</p>
+
+  <h3>Victoire</h3>
+  <ul>
+    <li>Le Roi atteint un coin → <strong>victoire des Défenseurs</strong>.</li>
+    <li>Le Roi est encerclé et capturé → <strong>victoire des Assiégeants</strong>.</li>
+    <li>Un camp ne peut plus bouger la moindre pièce → l'autre camp l'emporte.</li>
+  </ul>
+  <p style="opacity:0.75; font-style:italic;">Jouable à deux en local, ou seul contre l'ordinateur (trois niveaux de difficulté). Les Assiégeants ouvrent la partie.</p>
+</details>
+
+<footer class="attribution">Hnefatafl · variante Fetlar, 11×11</footer>
+
+<script>
+(function(){
+  const SIZE = 11;
+  const CORNERS = [[0,0],[0,SIZE-1],[SIZE-1,0],[SIZE-1,SIZE-1]];
+  const THRONE = [5,5];
+
+  const FUTHARK_TOP = ['ᚠ','ᚢ','ᚦ','ᚨ','ᚱ','ᚲ','ᚷ','ᚹ','ᚺ','ᚾ','ᛁ'];
+  const FUTHARK_LEFT = ['ᛃ','ᛇ','ᛈ','ᛉ','ᛊ','ᛏ','ᛒ','ᛖ','ᛗ','ᛚ','ᛜ'];
+
+  let board, turn, selected, legalMoves, gameOver, winner, captured, lastMove, flashCells, message;
+  let mode = 'pvp';           // 'pvp' | 'ai'
+  let humanSide = 'defenders';
+  let aiSide = 'attackers';
+  let difficulty = 'normal';
+  let aiThinking = false;
+
+  const DIFFICULTY_SETTINGS = {
+    facile:    { depth: 1, topK: 6,  randomness: 3.5 },
+    normal:    { depth: 2, topK: 8,  randomness: 1.2 },
+    difficile: { depth: 3, topK: 6,  randomness: 0.3 }
+  };
+
+  function isCorner(r,c){ return CORNERS.some(([cr,cc])=>cr===r&&cc===c); }
+  function isThrone(r,c){ return r===THRONE[0] && c===THRONE[1]; }
+  function inBounds(r,c){ return r>=0 && r<SIZE && c>=0 && c<SIZE; }
+
+  function createInitialBoard(){
+    const b = Array.from({length:SIZE}, ()=>Array(SIZE).fill(null));
+    const attackers = [
+      [0,3],[0,4],[0,5],[0,6],[0,7],
+      [1,5],
+      [9,5],
+      [10,3],[10,4],[10,5],[10,6],[10,7],
+      [3,0],[4,0],[5,0],[6,0],[7,0],
+      [3,10],[4,10],[5,10],[6,10],[7,10],
+      [5,1],[5,9]
+    ];
+    const defenders = [
+      [4,4],[4,5],[4,6],
+      [5,4],[5,6],
+      [6,4],[6,5],[6,6],
+      [3,5],[7,5],[5,3],[5,7]
+    ];
+    attackers.forEach(([r,c])=> b[r][c]='A');
+    defenders.forEach(([r,c])=> b[r][c]='D');
+    b[5][5]='K';
+    return b;
+  }
+
+  function resetGame(){
+    board = createInitialBoard();
+    turn = 'attackers';
+    selected = null;
+    legalMoves = [];
+    gameOver = false;
+    winner = null;
+    captured = {attackers:0, defenders:0};
+    lastMove = null;
+    flashCells = [];
+    aiThinking = false;
+    message = turnMessage();
+    render();
+    maybeTriggerAI();
+  }
+
+  function isOwn(piece, player){
+    if(piece===null) return false;
+    return player==='attackers' ? piece==='A' : (piece==='D'||piece==='K');
+  }
+  function isEnemy(piece, player){
+    if(piece===null) return false;
+    return player==='attackers' ? (piece==='D'||piece==='K') : piece==='A';
+  }
+
+  function legalMovesFor(bd, r, c){
+    const piece = bd[r][c];
+    if(!piece) return [];
+    const moves = [];
+    const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+    for(const [dr,dc] of dirs){
+      let nr=r+dr, nc=c+dc;
+      while(inBounds(nr,nc) && bd[nr][nc]===null){
+        const restricted = (isCorner(nr,nc) || isThrone(nr,nc)) && piece!=='K';
+        if(!restricted) moves.push([nr,nc]);
+        nr+=dr; nc+=dc;
+      }
+    }
+    return moves;
+  }
+
+  function hasAnyLegalMove(bd, player){
+    for(let r=0;r<SIZE;r++){
+      for(let c=0;c<SIZE;c++){
+        if(isOwn(bd[r][c], player) && legalMovesFor(bd, r,c).length>0) return true;
+      }
+    }
+    return false;
+  }
+
+  function findKing(bd){
+    for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++) if(bd[r][c]==='K') return [r,c];
+    return null;
+  }
+
+  function computeCaptures(bd, r, c, player){
+    // Le Roi ne prend jamais part à la capture d'une pièce ennemie.
+    if(bd[r][c]==='K') return [];
+    const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+    const caps = [];
+    for(const [dr,dc] of dirs){
+      const r1=r+dr, c1=c+dc;
+      if(!inBounds(r1,c1)) continue;
+      const p1 = bd[r1][c1];
+      if(p1 && isEnemy(p1,player) && p1!=='K'){
+        const r2=r+2*dr, c2=c+2*dc;
+        let hostile = false;
+        if(inBounds(r2,c2)){
+          const p2 = bd[r2][c2];
+          // Le Roi ne peut pas non plus servir de pièce d'appui pour encercler.
+          if(p2 && isOwn(p2,player) && p2!=='K') hostile = true;
+          else if(p2===null && (isCorner(r2,c2) || isThrone(r2,c2))) hostile = true;
+        }
+        if(hostile) caps.push([r1,c1]);
+      }
+    }
+    return caps;
+  }
+
+  function checkKingCaptured(bd){
+    const kpos = findKing(bd);
+    if(!kpos) return false;
+    const [kr,kc] = kpos;
+    const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+    for(const [dr,dc] of dirs){
+      const r=kr+dr, c=kc+dc;
+      if(!inBounds(r,c)) continue; // edge = hostile
+      const p = bd[r][c];
+      if(p==='A') continue; // hostile
+      if(p===null && isThrone(r,c)) continue; // empty throne = hostile
+      return false;
+    }
+    return true;
+  }
+
+  function manhattanToNearestCorner(r,c){
+    let best = Infinity;
+    for(const [cr,cc] of CORNERS){
+      const d = Math.abs(cr-r)+Math.abs(cc-c);
+      if(d<best) best=d;
+    }
+    return best;
+  }
+
+  // ---------- Moteur IA ----------
+
+  function getAllLegalMoves(bd, player){
+    const moves = [];
+    for(let r=0;r<SIZE;r++){
+      for(let c=0;c<SIZE;c++){
+        if(isOwn(bd[r][c], player)){
+          const dests = legalMovesFor(bd, r, c);
+          for(const [tr,tc] of dests) moves.push({from:[r,c], to:[tr,tc]});
+        }
+      }
+    }
+    return moves;
+  }
+
+  function simulateMove(bd, move, player){
+    const nb = bd.map(row=>row.slice());
+    const [fr,fc] = move.from, [tr,tc] = move.to;
+    const piece = nb[fr][fc];
+    nb[fr][fc] = null;
+    nb[tr][tc] = piece;
+    const caps = computeCaptures(nb, tr, tc, player);
+    for(const [r,c] of caps) nb[r][c] = null;
+    return nb;
+  }
+
+  // Score rapide "d'intérêt" d'un coup, sert uniquement à trier/élaguer (pas l'évaluation finale)
+  function quickMoveScore(bd, move, player){
+    const [fr,fc] = move.from, [tr,tc] = move.to;
+    const piece = bd[fr][fc];
+    bd[fr][fc] = null; bd[tr][tc] = piece;
+    const capCount = computeCaptures(bd, tr, tc, player).length;
+    let kingBonus = 0;
+    if(piece==='K'){
+      kingBonus = isCorner(tr,tc) ? 10000 : (20 - manhattanToNearestCorner(tr,tc));
+    }
+    bd[tr][tc] = null; bd[fr][fc] = piece; // revert
+    return capCount*50 + kingBonus;
+  }
+
+  function orderMoves(bd, moves, player){
+    return moves
+      .map(mv=>({mv, s:quickMoveScore(bd, mv, player)}))
+      .sort((a,b)=>b.s-a.s)
+      .map(x=>x.mv);
+  }
+
+  // Évaluation statique : positif = avantage Assiégeants, négatif = avantage Défenseurs
+  function evaluate(bd){
+    const kingPos = findKing(bd);
+    if(!kingPos) return 100000;
+    const [kr,kc] = kingPos;
+    if(isCorner(kr,kc)) return -100000;
+
+    let attackersCount = 0, defendersCount = 0;
+    for(let r=0;r<SIZE;r++){
+      for(let c=0;c<SIZE;c++){
+        if(bd[r][c]==='A') attackersCount++;
+        else if(bd[r][c]==='D') defendersCount++;
+      }
+    }
+
+    let score = 0;
+    score += attackersCount*10;
+    score -= defendersCount*18;
+
+    const kingMoves = legalMovesFor(bd, kr, kc);
+    let escapeRoutes = 0;
+    for(const [mr,mc] of kingMoves){ if(isCorner(mr,mc)) escapeRoutes++; }
+    score -= escapeRoutes*5000;
+    score -= kingMoves.length*3;
+
+    const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+    let hostileSides = 0;
+    for(const [dr,dc] of dirs){
+      const r=kr+dr, c=kc+dc;
+      if(!inBounds(r,c)){ hostileSides++; continue; }
+      const p = bd[r][c];
+      if(p==='A') hostileSides++;
+      else if(p===null && isThrone(r,c)) hostileSides++;
+    }
+    score += hostileSides*40;
+
+    return score;
+  }
+
+  function minimax(bd, depth, player, alpha, beta, topK){
+    const kingPos = findKing(bd);
+    if(!kingPos) return 100000;
+    if(isCorner(kingPos[0], kingPos[1])) return -100000;
+    if(depth===0) return evaluate(bd);
+
+    let moves = getAllLegalMoves(bd, player);
+    if(moves.length===0) return player==='attackers' ? -100000 : 100000;
+
+    moves = orderMoves(bd, moves, player);
+    if(topK && moves.length>topK) moves = moves.slice(0, topK);
+
+    if(player==='attackers'){
+      let best = -Infinity;
+      for(const mv of moves){
+        const nb = simulateMove(bd, mv, player);
+        const val = minimax(nb, depth-1, 'defenders', alpha, beta, topK);
+        if(val>best) best=val;
+        if(best>alpha) alpha=best;
+        if(alpha>=beta) break;
+      }
+      return best;
+    } else {
+      let best = Infinity;
+      for(const mv of moves){
+        const nb = simulateMove(bd, mv, player);
+        const val = minimax(nb, depth-1, 'attackers', alpha, beta, topK);
+        if(val<best) best=val;
+        if(best<beta) beta=best;
+        if(alpha>=beta) break;
+      }
+      return best;
+    }
+  }
+
+  function chooseAIMove(bd, player, settings){
+    const moves = getAllLegalMoves(bd, player);
+    if(moves.length===0) return null;
+    const ordered = orderMoves(bd, moves, player);
+    const opponent = player==='attackers' ? 'defenders' : 'attackers';
+
+    const scored = ordered.map(mv=>{
+      const nb = simulateMove(bd, mv, player);
+      const val = settings.depth<=1
+        ? evaluate(nb)
+        : minimax(nb, settings.depth-1, opponent, -Infinity, Infinity, settings.topK);
+      return {mv, val};
+    });
+
+    scored.sort((a,b)=> player==='attackers' ? b.val-a.val : a.val-b.val);
+    const bestVal = scored[0].val;
+    const margin = settings.randomness * 30;
+    const candidates = scored.filter(s=> Math.abs(s.val-bestVal) <= margin);
+    const pick = candidates[Math.floor(Math.random()*candidates.length)];
+    return pick.mv;
+  }
+
+  function turnMessage(){
+    const sideLabel = turn==='attackers' ? 'Assiégeants' : 'Défenseurs';
+    if(mode==='ai'){
+      if(turn===aiSide) return `L'ordinateur médite sur son prochain coup... (${sideLabel})`;
+      return `À vous de jouer (${sideLabel}).`;
+    }
+    return `Aux ${sideLabel} de jouer.`;
+  }
+
+  function maybeTriggerAI(){
+    if(mode==='ai' && !gameOver && turn===aiSide && !aiThinking){
+      aiThinking = true;
+      message = turnMessage();
+      render();
+      setTimeout(runAIMove, 400);
+    }
+  }
+
+  function runAIMove(){
+    const settings = DIFFICULTY_SETTINGS[difficulty];
+    const mv = chooseAIMove(board, turn, settings);
+    aiThinking = false;
+    if(!mv) return;
+    movePiece(mv.from[0], mv.from[1], mv.to[0], mv.to[1]);
+  }
+
+  function movePiece(fr,fc,tr,tc){
+    const piece = board[fr][fc];
+    board[fr][fc] = null;
+    board[tr][tc] = piece;
+    lastMove = {from:[fr,fc], to:[tr,tc]};
+    selected = null;
+    legalMoves = [];
+
+    const caps = computeCaptures(board, tr, tc, turn);
+    render();
+
+    if(caps.length>0){
+      flashCells = caps;
+      render();
+      setTimeout(()=>{
+        for(const [r,c] of caps){
+          if(turn==='attackers') captured.defenders++; else captured.attackers++;
+          board[r][c] = null;
+        }
+        flashCells = [];
+        finalizeMove(piece,tr,tc);
+      }, 260);
+    } else {
+      finalizeMove(piece,tr,tc);
+    }
+  }
+
+  function finalizeMove(piece,tr,tc){
+    if(piece==='K' && isCorner(tr,tc)){
+      gameOver = true; winner = 'defenders';
+      message = '⚑ Le Roi a rejoint un coin — Victoire des Défenseurs !';
+      render(); return;
+    }
+    if(checkKingCaptured(board)){
+      gameOver = true; winner = 'attackers';
+      message = '⚔ Le Roi est encerclé et tombe — Victoire des Assiégeants !';
+      render(); return;
+    }
+    turn = (turn==='attackers') ? 'defenders' : 'attackers';
+    if(!hasAnyLegalMove(board, turn)){
+      gameOver = true;
+      winner = (turn==='attackers') ? 'defenders' : 'attackers';
+      message = (winner==='defenders')
+        ? '⚑ Les Assiégeants sont bloqués — Victoire des Défenseurs !'
+        : '⚔ Les Défenseurs sont bloqués — Victoire des Assiégeants !';
+      render(); return;
+    }
+    message = turnMessage();
+    render();
+    maybeTriggerAI();
+  }
+
+  function onCellClick(r,c){
+    if(gameOver || aiThinking) return;
+    if(mode==='ai' && turn===aiSide) return;
+    const piece = board[r][c];
+
+    if(selected){
+      const [sr,sc] = selected;
+      if(sr===r && sc===c){ selected=null; legalMoves=[]; render(); return; }
+      const legal = legalMoves.some(([mr,mc])=>mr===r&&mc===c);
+      if(legal){ movePiece(sr,sc,r,c); return; }
+      if(piece && isOwn(piece,turn)){ selected=[r,c]; legalMoves=legalMovesFor(board, r,c); render(); return; }
+      selected=null; legalMoves=[]; render(); return;
+    } else {
+      if(piece && isOwn(piece,turn)){
+        selected=[r,c]; legalMoves=legalMovesFor(board, r,c); render();
+      }
+    }
+  }
+
+  function pieceLabel(p){
+    if(p==='A') return 'ᛊ';
+    if(p==='D') return 'ᛞ';
+    if(p==='K') return 'ᛟ';
+    return '';
+  }
+
+  function render(){
+    const boardEl = document.getElementById('board');
+    boardEl.classList.toggle('thinking', aiThinking);
+    boardEl.innerHTML = '';
+    for(let r=0;r<SIZE;r++){
+      for(let c=0;c<SIZE;c++){
+        const cell = document.createElement('div');
+        const light = (r+c)%2===0;
+        cell.className = 'cell ' + (light ? 'light' : 'dark');
+        if(isCorner(r,c)) cell.classList.add('corner');
+        if(isThrone(r,c)) cell.classList.add('throne');
+        if(selected && selected[0]===r && selected[1]===c) cell.classList.add('selected');
+        if(legalMoves.some(([mr,mc])=>mr===r&&mc===c)) cell.classList.add('legal');
+        if(lastMove){
+          if(lastMove.from[0]===r && lastMove.from[1]===c) cell.classList.add('last-from');
+          if(lastMove.to[0]===r && lastMove.to[1]===c) cell.classList.add('last-to');
+        }
+        cell.tabIndex = 0;
+        cell.setAttribute('role','gridcell');
+        cell.addEventListener('click', ()=>onCellClick(r,c));
+        cell.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); onCellClick(r,c); } });
+
+        if((isCorner(r,c) || isThrone(r,c)) && !board[r][c]){
+          const mark = document.createElement('span');
+          mark.className = 'rune-mark';
+          mark.textContent = isThrone(r,c) ? 'ᛟ' : 'ᛝ';
+          cell.appendChild(mark);
+        }
+
+        const piece = board[r][c];
+        if(piece){
+          const p = document.createElement('div');
+          const typeClass = piece==='A' ? 'attacker' : (piece==='K' ? 'king' : 'defender');
+          p.className = 'piece ' + typeClass;
+          if(flashCells.some(([fr,fc])=>fr===r&&fc===c)) p.classList.add('flash');
+          p.textContent = pieceLabel(piece);
+          cell.appendChild(p);
+        }
+        boardEl.appendChild(cell);
+      }
+    }
+
+    const statusEl = document.getElementById('statusMsg');
+    statusEl.textContent = message;
+    statusEl.classList.toggle('win', !!gameOver);
+    document.getElementById('capDef').textContent = captured.defenders;
+    document.getElementById('capAtt').textContent = captured.attackers;
+  }
+
+  function buildRuneLabels(){
+    const top = document.getElementById('runeTop');
+    FUTHARK_TOP.forEach(sym=>{
+      const el = document.createElement('div');
+      el.className = 'rune-label';
+      el.textContent = sym;
+      top.appendChild(el);
+    });
+    const left = document.getElementById('runeLeft');
+    FUTHARK_LEFT.forEach(sym=>{
+      const el = document.createElement('div');
+      el.className = 'rune-label';
+      el.textContent = sym;
+      left.appendChild(el);
+    });
+  }
+
+  document.getElementById('restartBtn').addEventListener('click', resetGame);
+
+  const modeSelect = document.getElementById('modeSelect');
+  const sideSelect = document.getElementById('sideSelect');
+  const diffSelect = document.getElementById('diffSelect');
+  const sideLabel = document.getElementById('sideLabel');
+  const diffLabel = document.getElementById('diffLabel');
+
+  function updateSetupVisibility(){
+    const isAI = mode==='ai';
+    sideLabel.classList.toggle('visible', isAI);
+    diffLabel.classList.toggle('visible', isAI);
+  }
+
+  modeSelect.addEventListener('change', (e)=>{
+    mode = e.target.value;
+    updateSetupVisibility();
+    resetGame();
+  });
+  sideSelect.addEventListener('change', (e)=>{
+    humanSide = e.target.value;
+    aiSide = humanSide==='attackers' ? 'defenders' : 'attackers';
+    resetGame();
+  });
+  diffSelect.addEventListener('change', (e)=>{
+    difficulty = e.target.value;
+  });
+
+  updateSetupVisibility();
+  buildRuneLabels();
+  resetGame();
+})();
+</script>
+
+</body>
+</html>
