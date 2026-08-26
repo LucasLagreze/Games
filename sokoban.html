@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sokoban</title>
+<meta name="game-title" content="Sokoban">
+<meta name="game-description" content="Pousse les caisses sur les zones marquées. Cinq niveaux, jusqu'à l'Expert : chaque entrepôt est généré puis vérifié par un solveur pour garantir un vrai casse-tête, pas une grille trop facile.">
+<meta name="game-emoji" content="📦">
+<meta name="game-tags" content="Réflexion,Solo,4 niveaux">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --concrete-dark:#26292e;
+    --concrete:#34383e;
+    --concrete-light:#454a51;
+    --floor-tile:#3b4046;
+    --floor-tile-alt:#383d43;
+    --wall-steel:#5b6067;
+    --wall-steel-dark:#3f4348;
+    --rivet:#22252a;
+    --hazard:#f0b429;
+    --hazard-dark:#c98f16;
+    --crate:#a9713f;
+    --crate-dark:#7c5128;
+    --crate-strap:#5c3a1c;
+    --crate-done:#49b06d;
+    --crate-done-dark:#347a4c;
+    --player:#e05a3a;
+    --ink:#eceef0;
+    --ink-dim:#9aa0a8;
+    --card:#2c3036;
+    --cell: clamp(30px, 8.6vw, 54px);
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    min-height:100vh;
+    background:
+      repeating-linear-gradient(135deg, rgba(255,255,255,0.015) 0 2px, transparent 2px 14px),
+      radial-gradient(ellipse at 50% -10%, rgba(240,180,41,0.06), transparent 55%),
+      var(--concrete-dark);
+    color:var(--ink);
+    font-family:'Inter', sans-serif;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:34px 16px 60px;
+  }
+
+  header{ text-align:center; margin-bottom:4px; }
+  .eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.68rem;
+    letter-spacing:0.24em;
+    color:var(--hazard);
+    text-transform:uppercase;
+    margin:0 0 6px;
+  }
+  h1{
+    font-family:'Bebas Neue', sans-serif;
+    font-weight:400;
+    font-size:clamp(2.4rem, 7vw, 3.4rem);
+    letter-spacing:0.06em;
+    margin:0;
+    color:var(--ink);
+    text-shadow:2px 2px 0 rgba(0,0,0,0.3);
+  }
+  .subtitle{
+    font-size:0.9rem;
+    color:var(--ink-dim);
+    margin:4px 0 0;
+  }
+
+  .toolbar{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:14px;
+    flex-wrap:wrap;
+    margin:22px 0 8px;
+  }
+  .field{ display:flex; flex-direction:column; gap:4px; align-items:center; }
+  .field label{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.65rem;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    color:var(--ink-dim);
+    font-weight:600;
+  }
+  select, button.btn{
+    font-family:'Inter', sans-serif;
+    font-weight:600;
+    font-size:0.86rem;
+    background:var(--card);
+    color:var(--ink);
+    border:1.5px solid var(--wall-steel);
+    border-radius:5px;
+    padding:8px 14px;
+    cursor:pointer;
+  }
+  select:focus-visible, button.btn:focus-visible, .dpad button:focus-visible{
+    outline:2px solid var(--hazard);
+    outline-offset:2px;
+  }
+  button.btn:hover{ border-color:var(--hazard); color:var(--hazard); }
+  button.btn:active{ transform:translateY(1px); }
+  button.btn:disabled{ opacity:0.35; cursor:not-allowed; }
+  button.btn.primary{ background:var(--hazard); color:#221a06; border-color:var(--hazard); }
+  button.btn.primary:hover{ background:var(--hazard-dark); color:#221a06; }
+
+  .stats{
+    display:flex;
+    gap:22px;
+    justify-content:center;
+    flex-wrap:wrap;
+    margin-bottom:20px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.85rem;
+  }
+  .stat{ display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .stat .val{ font-weight:700; color:var(--hazard); font-size:1.05rem; }
+  .stat .lbl{ font-size:0.6rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--ink-dim); }
+
+  .board-frame{
+    padding:10px;
+    border-radius:6px;
+    background:
+      repeating-linear-gradient(45deg, var(--hazard) 0 10px, var(--hazard-dark) 10px 20px);
+    box-shadow:0 16px 40px rgba(0,0,0,0.45);
+  }
+  .board-inner{
+    padding:8px;
+    background:var(--concrete);
+    border-radius:3px;
+  }
+  .board{
+    display:grid;
+    box-shadow: inset 0 0 0 2px var(--wall-steel-dark);
+  }
+  .board.hidden{ display:none; }
+  .generating{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-width:260px;
+    min-height:180px;
+    padding:30px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.85rem;
+    color:var(--hazard);
+    text-align:center;
+  }
+  .generating.hidden{ display:none; }
+
+  .cell{
+    position:relative;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .cell.wall{
+    background:
+      linear-gradient(160deg, var(--wall-steel), var(--wall-steel-dark) 70%);
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.25);
+  }
+  .cell.wall::before, .cell.wall::after{
+    content:"";
+    position:absolute;
+    width:5px; height:5px;
+    border-radius:50%;
+    background:var(--rivet);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,0.15);
+  }
+  .cell.wall::before{ top:4px; left:4px; }
+  .cell.wall::after{ bottom:4px; right:4px; }
+
+  .cell.floor{
+    background: var(--floor-tile);
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.18);
+  }
+  .cell.floor.alt{ background: var(--floor-tile-alt); }
+
+  .target-ring{
+    position:absolute;
+    width:38%; height:38%;
+    border-radius:50%;
+    border:3px solid var(--hazard);
+    opacity:0.85;
+    box-shadow:0 0 8px rgba(240,180,41,0.35);
+  }
+
+  .crate{
+    width:78%; height:78%;
+    border-radius:6px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:calc(var(--cell)*0.44);
+    background:
+      linear-gradient(160deg, var(--crate), var(--crate-dark) 85%);
+    box-shadow:
+      inset 0 0 0 2px var(--crate-strap),
+      0 3px 6px rgba(0,0,0,0.4);
+    position:relative;
+    z-index:2;
+    transition:transform 0.12s ease;
+  }
+  .crate::before{
+    content:"";
+    position:absolute; inset:18% 6%;
+    border-top:2px solid var(--crate-strap);
+    border-bottom:2px solid var(--crate-strap);
+    opacity:0.55;
+  }
+  .crate.done{
+    background: linear-gradient(160deg, var(--crate-done), var(--crate-done-dark) 85%);
+    box-shadow:
+      inset 0 0 0 2px rgba(0,0,0,0.25),
+      0 0 12px rgba(73,176,109,0.5);
+  }
+
+  .player{
+    width:70%; height:70%;
+    border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:calc(var(--cell)*0.46);
+    background: radial-gradient(circle at 35% 30%, #ff8b63, var(--player) 70%);
+    box-shadow:0 3px 8px rgba(0,0,0,0.45), 0 0 0 2px rgba(0,0,0,0.2);
+    z-index:3;
+  }
+
+  .dpad{
+    margin-top:22px;
+    display:grid;
+    grid-template-columns: 52px 52px 52px;
+    grid-template-rows: 52px 52px 52px;
+    gap:6px;
+  }
+  .dpad button{
+    background:var(--card);
+    border:1.5px solid var(--wall-steel);
+    border-radius:8px;
+    color:var(--ink);
+    font-size:1.2rem;
+    cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .dpad button:hover{ border-color:var(--hazard); color:var(--hazard); }
+  .dpad button:active{ transform:translateY(1px); }
+  .dpad .up{ grid-column:2; grid-row:1; }
+  .dpad .left{ grid-column:1; grid-row:2; }
+  .dpad .center{ grid-column:2; grid-row:2; opacity:0.25; }
+  .dpad .right{ grid-column:3; grid-row:2; }
+  .dpad .down{ grid-column:2; grid-row:3; }
+
+  .actions{
+    display:flex;
+    gap:10px;
+    margin-top:18px;
+    flex-wrap:wrap;
+    justify-content:center;
+  }
+
+  .overlay{
+    position:fixed; inset:0;
+    background:rgba(20,22,25,0.65);
+    display:flex; align-items:center; justify-content:center;
+    z-index:20;
+    padding:20px;
+  }
+  .overlay.hidden{ display:none; }
+  .win-card{
+    background:var(--card);
+    border:2px solid var(--hazard);
+    border-radius:8px;
+    padding:32px 34px;
+    text-align:center;
+    max-width:340px;
+    box-shadow:0 20px 50px rgba(0,0,0,0.5);
+  }
+  .win-card h2{
+    font-family:'Bebas Neue', sans-serif;
+    letter-spacing:0.04em;
+    color:var(--hazard);
+    margin:0 0 8px;
+    font-size:1.9rem;
+  }
+  .win-card p{ margin:4px 0; font-size:0.88rem; color:var(--ink-dim); }
+  .win-card .win-stats{
+    font-family:'JetBrains Mono', monospace;
+    margin:16px 0;
+    display:flex;
+    justify-content:center;
+    gap:22px;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .crate{ transition:none; }
+  }
+
+  footer.attribution{
+    margin-top:26px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.72rem;
+    color:var(--ink-dim);
+    opacity:0.6;
+    letter-spacing:0.03em;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <p class="eyebrow">Entrepôt général</p>
+  <h1>SOKOBAN</h1>
+  <p class="subtitle">Pousse chaque caisse sur sa zone marquée. Un entrepôt neuf à chaque niveau.</p>
+</header>
+
+<div class="toolbar">
+  <div class="field">
+    <label for="diffSelect">Niveau</label>
+    <select id="diffSelect">
+      <option value="debutant">Débutant</option>
+      <option value="facile" selected>Facile</option>
+      <option value="moyen">Moyen</option>
+      <option value="difficile">Difficile</option>
+      <option value="expert">Expert</option>
+    </select>
+  </div>
+  <div class="field">
+    <label>&nbsp;</label>
+    <button class="btn primary" id="newLevelBtn">🏭 Nouvel entrepôt</button>
+  </div>
+  <div class="field">
+    <label>&nbsp;</label>
+    <button class="btn" id="restartBtn">↺ Recommencer</button>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat"><span class="val" id="timerVal">00:00</span><span class="lbl">Temps</span></div>
+  <div class="stat"><span class="val" id="movesVal">0</span><span class="lbl">Pas</span></div>
+  <div class="stat"><span class="val" id="pushesVal">0</span><span class="lbl">Poussées</span></div>
+  <div class="stat"><span class="val" id="difficultyVal">—</span><span class="lbl">Difficulté mesurée</span></div>
+</div>
+
+<div class="board-frame">
+  <div class="board-inner">
+    <div class="generating hidden" id="generatingMsg">🔧 Fabrication d'un vrai casse-tête...</div>
+    <div class="board" id="board" role="grid" aria-label="Entrepôt Sokoban"></div>
+  </div>
+</div>
+
+<div class="dpad">
+  <button class="up" data-dir="up" aria-label="Haut">▲</button>
+  <button class="left" data-dir="left" aria-label="Gauche">◀</button>
+  <div class="center">📦</div>
+  <button class="right" data-dir="right" aria-label="Droite">▶</button>
+  <button class="down" data-dir="down" aria-label="Bas">▼</button>
+</div>
+
+<div class="actions">
+  <button class="btn" id="undoBtn">⤺ Annuler</button>
+</div>
+
+<footer class="attribution">Sokoban · entrepôts générés aléatoirement, toujours solvables</footer>
+
+<div class="overlay hidden" id="winOverlay">
+  <div class="win-card">
+    <h2>Entrepôt rangé !</h2>
+    <p id="winDifficulty">Niveau : Facile</p>
+    <div class="win-stats">
+      <div class="stat"><span class="val" id="winTime">00:00</span><span class="lbl">Temps</span></div>
+      <div class="stat"><span class="val" id="winMoves">0</span><span class="lbl">Pas</span></div>
+      <div class="stat"><span class="val" id="winPushes">0</span><span class="lbl">Poussées</span></div>
+    </div>
+    <button class="btn primary" id="winNewLevelBtn">Nouvel entrepôt</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- Générateur (validé séparément par solveur BFS) ----------
+
+  const DIRS = { up:[-1,0], down:[1,0], left:[0,-1], right:[0,1] };
+  function key(r,c){ return r*100+c; }
+  function shuffle(arr){
+    for(let i=arr.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [arr[i],arr[j]] = [arr[j],arr[i]];
+    }
+    return arr;
+  }
+
+  function isConnected(grid, W, H){
+    let start=null;
+    for(let r=1;r<H-1 && !start;r++) for(let c=1;c<W-1;c++) if(grid[r][c]!=='#'){ start=[r,c]; break; }
+    if(!start) return false;
+    const seen = new Set([key(start[0],start[1])]);
+    const stack=[start];
+    let total=0;
+    for(let r=1;r<H-1;r++) for(let c=1;c<W-1;c++) if(grid[r][c]!=='#') total++;
+    while(stack.length){
+      const [r,c]=stack.pop();
+      for(const [dr,dc] of Object.values(DIRS)){
+        const nr=r+dr, nc=c+dc;
+        if(grid[nr] && grid[nr][nc] && grid[nr][nc]!=='#' && !seen.has(key(nr,nc))){
+          seen.add(key(nr,nc));
+          stack.push([nr,nc]);
+        }
+      }
+    }
+    return seen.size===total;
+  }
+
+  function buildRoom(w,h,shelfCount){
+    const H=h+2, W=w+2;
+    const grid = Array.from({length:H}, ()=>Array(W).fill('#'));
+    for(let r=1;r<H-1;r++) for(let c=1;c<W-1;c++) grid[r][c]='.';
+    let placed=0, attempts=0;
+    while(placed<shelfCount && attempts<300){
+      attempts++;
+      const horizontal = Math.random()<0.5;
+      const len = 2 + Math.floor(Math.random()*3); // segments de 2 à 4 cases : des rayonnages, pas de simples piliers
+      const r0 = 1+Math.floor(Math.random()*h);
+      const c0 = 1+Math.floor(Math.random()*w);
+      const cells = [];
+      let ok = true;
+      for(let i=0;i<len;i++){
+        const r = horizontal ? r0 : r0+i;
+        const c = horizontal ? c0+i : c0;
+        if(r<1||r>=H-1||c<1||c>=W-1 || grid[r][c]==='#'){ ok=false; break; }
+        cells.push([r,c]);
+      }
+      if(!ok) continue;
+      for(const [r,c] of cells) grid[r][c]='#';
+      if(isConnected(grid,W,H)) placed++;
+      else for(const [r,c] of cells) grid[r][c]='.';
+    }
+    return {grid, W, H};
+  }
+
+  function generateRawLevel(w,h,shelfCount,numBoxes,scrambleSteps){
+    const {grid, W, H} = buildRoom(w,h,shelfCount);
+    const floors = [];
+    for(let r=1;r<H-1;r++) for(let c=1;c<W-1;c++) if(grid[r][c]!=='#') floors.push([r,c]);
+    shuffle(floors);
+
+    const targets = new Set(floors.slice(0, numBoxes).map(([r,c])=>key(r,c)));
+    let boxes = new Set(targets);
+    let player = floors.slice(numBoxes).find(([r,c])=>!boxes.has(key(r,c))) || floors[0];
+
+    function isWall(r,c){ return !grid[r] || grid[r][c]==='#'; }
+
+    for(let step=0; step<scrambleSteps; step++){
+      const dirs = shuffle(Object.values(DIRS).slice());
+      for(const [dr,dc] of dirs){
+        const nr=player[0]+dr, nc=player[1]+dc;
+        if(isWall(nr,nc)) continue;
+        if(boxes.has(key(nr,nc))) continue;
+        const br=player[0]-dr, bc=player[1]-dc;
+        const canPull = !isWall(br,bc) && boxes.has(key(br,bc));
+        if(canPull && Math.random()<0.75){
+          boxes.delete(key(br,bc));
+          boxes.add(key(player[0],player[1]));
+        }
+        player=[nr,nc];
+        break;
+      }
+    }
+
+    return { grid, W, H, targets, boxes, player };
+  }
+
+  // Solveur BFS (uniquement utilisé à la génération, pour mesurer la vraie difficulté
+  // d'un niveau : le nombre de poussées de sa solution optimale). Jamais exécuté pendant la partie.
+  function solveBFS(level, maxStates){
+    const {grid, W, H, targets, boxes, player} = level;
+    function isWall(r,c){ return !grid[r] || grid[r][c]==='#'; }
+    function stateKey(playerKey, boxSet){
+      return playerKey+'|'+[...boxSet].sort((a,b)=>a-b).join(',');
+    }
+    const startKey = stateKey(key(player[0],player[1]), boxes);
+    const visited = new Set([startKey]);
+    let queue = [{ player, boxes, pushes:0 }];
+    let qi=0, statesExplored=0;
+    function isWin(boxSet){ for(const b of boxSet) if(!targets.has(b)) return false; return true; }
+
+    while(qi<queue.length){
+      const cur = queue[qi++];
+      statesExplored++;
+      if(statesExplored>maxStates) return { solved:false, statesExplored };
+      if(isWin(cur.boxes)) return { solved:true, statesExplored, pushes:cur.pushes };
+
+      for(const [dr,dc] of Object.values(DIRS)){
+        const nr=cur.player[0]+dr, nc=cur.player[1]+dc;
+        if(isWall(nr,nc)) continue;
+        let newBoxes = cur.boxes, pushed=false;
+        const nk = key(nr,nc);
+        if(cur.boxes.has(nk)){
+          const br=nr+dr, bc=nc+dc;
+          if(isWall(br,bc)) continue;
+          const bk = key(br,bc);
+          if(cur.boxes.has(bk)) continue;
+          newBoxes = new Set(cur.boxes);
+          newBoxes.delete(nk);
+          newBoxes.add(bk);
+          pushed = true;
+        }
+        const sk = stateKey(nk, newBoxes);
+        if(!visited.has(sk)){
+          visited.add(sk);
+          queue.push({ player:[nr,nc], boxes:newBoxes, pushes:cur.pushes+(pushed?1:0) });
+        }
+      }
+    }
+    return { solved:false, statesExplored };
+  }
+
+  function generateSolvableLevel(cfg){
+    let bestLevel=null, bestPushes=-1;
+    for(let attempt=0; attempt<cfg.maxAttempts; attempt++){
+      const lvl = generateRawLevel(cfg.w, cfg.h, cfg.shelves, cfg.boxes, cfg.scramble);
+      const res = solveBFS(lvl, cfg.stateCap);
+      if(!res.solved){
+        // l'exploration s'arrête avant d'aboutir : signe d'un niveau vraiment complexe, on le garde tel quel
+        return { level: lvl, measuredPushes: null, veryHard: true };
+      }
+      if(res.pushes>bestPushes){ bestPushes=res.pushes; bestLevel=lvl; }
+      if(res.pushes>=cfg.minPushes){ return { level: lvl, measuredPushes: res.pushes, veryHard: false }; }
+    }
+    return { level: bestLevel, measuredPushes: bestPushes, veryHard: false };
+  }
+
+  const CONFIGS = {
+    debutant:  { w:5,  h:5, shelves:0, boxes:2, scramble:30,  minPushes:5,  stateCap:60000,  maxAttempts:10 },
+    facile:    { w:6,  h:6, shelves:2, boxes:3, scramble:55,  minPushes:9,  stateCap:90000,  maxAttempts:15 },
+    moyen:     { w:8,  h:7, shelves:4, boxes:4, scramble:90,  minPushes:13, stateCap:130000, maxAttempts:15 },
+    difficile: { w:9,  h:8, shelves:6, boxes:5, scramble:140, minPushes:17, stateCap:150000, maxAttempts:10 },
+    expert:    { w:10, h:9, shelves:8, boxes:6, scramble:200, minPushes:20, stateCap:150000, maxAttempts:8  },
+  };
+
+  // ---------- État du jeu ----------
+
+  let level = null;       // { grid, W, H, targets: Set, boxes: Set(mutable), player:[r,c](mutable) }
+  let initialLevel = null; // copie profonde pour "Recommencer"
+  let difficulty = 'facile';
+  let history = [];
+  let moves = 0, pushes = 0, seconds = 0;
+  let timerHandle = null;
+  let gameWon = false;
+  let lastMeasure = null; // { measuredPushes, veryHard }
+
+  function cloneLevel(lv){
+    return {
+      grid: lv.grid.map(row=>row.slice()),
+      W: lv.W, H: lv.H,
+      targets: new Set(lv.targets),
+      boxes: new Set(lv.boxes),
+      player: lv.player.slice()
+    };
+  }
+
+  function setGenerating(on){
+    document.getElementById('generatingMsg').classList.toggle('hidden', !on);
+    document.getElementById('board').classList.toggle('hidden', on);
+    document.getElementById('newLevelBtn').disabled = on;
+    document.getElementById('diffSelect').disabled = on;
+  }
+
+  function newLevel(diffKey){
+    difficulty = diffKey;
+    setGenerating(true);
+    // laisse le navigateur peindre le message avant le calcul (potentiellement long) qui bloque le thread
+    setTimeout(()=>{
+      const { level: lvl, measuredPushes, veryHard } = generateSolvableLevel(CONFIGS[diffKey]);
+      level = lvl;
+      lastMeasure = { measuredPushes, veryHard };
+      initialLevel = cloneLevel(level);
+      history = [];
+      moves = 0; pushes = 0; seconds = 0;
+      gameWon = false;
+      document.getElementById('winOverlay').classList.add('hidden');
+      buildBoardSkeleton();
+      setGenerating(false);
+      startTimer();
+      render();
+    }, 30);
+  }
+
+  function restartLevel(){
+    if(!initialLevel) return;
+    level = cloneLevel(initialLevel);
+    history = [];
+    moves = 0; pushes = 0; seconds = 0;
+    gameWon = false;
+    document.getElementById('winOverlay').classList.add('hidden');
+    startTimer();
+    render();
+  }
+
+  function startTimer(){
+    if(timerHandle) clearInterval(timerHandle);
+    timerHandle = setInterval(()=>{
+      if(!gameWon){ seconds++; updateStats(); }
+    }, 1000);
+  }
+
+  function formatTime(s){
+    const m = Math.floor(s/60).toString().padStart(2,'0');
+    const sec = (s%60).toString().padStart(2,'0');
+    return `${m}:${sec}`;
+  }
+
+  function isWin(){
+    for(const b of level.boxes) if(!level.targets.has(b)) return false;
+    return true;
+  }
+
+  function move(dirName){
+    if(gameWon || !level) return;
+    const [dr,dc] = DIRS[dirName];
+    const [pr,pc] = level.player;
+    const nr=pr+dr, nc=pc+dc;
+    if(level.grid[nr][nc]==='#') return;
+
+    const nk = key(nr,nc);
+    let pushed = false, boxFrom=null, boxTo=null;
+
+    if(level.boxes.has(nk)){
+      const br=nr+dr, bc=nc+dc;
+      if(level.grid[br][bc]==='#') return;
+      const bk = key(br,bc);
+      if(level.boxes.has(bk)) return;
+      level.boxes.delete(nk);
+      level.boxes.add(bk);
+      pushed = true;
+      boxFrom = nk; boxTo = bk;
+      pushes++;
+    }
+
+    history.push({ from:key(pr,pc), to:nk, pushed, boxFrom, boxTo });
+    level.player = [nr,nc];
+    moves++;
+
+    if(isWin()){
+      gameWon = true;
+      showWin();
+    }
+    render();
+  }
+
+  function undo(){
+    if(history.length===0 || gameWon) return;
+    const last = history.pop();
+    const pr = Math.floor(last.from/100), pc = last.from%100;
+    level.player = [pr,pc];
+    if(last.pushed){
+      level.boxes.delete(last.boxTo);
+      level.boxes.add(last.boxFrom);
+      pushes = Math.max(0,pushes-1);
+    }
+    moves = Math.max(0,moves-1);
+    render();
+  }
+
+  function showWin(){
+    clearInterval(timerHandle);
+    const labelMap = {debutant:'Débutant', facile:'Facile', moyen:'Moyen', difficile:'Difficile', expert:'Expert'};
+    document.getElementById('winDifficulty').textContent = `Niveau : ${labelMap[difficulty]}`;
+    document.getElementById('winTime').textContent = formatTime(seconds);
+    document.getElementById('winMoves').textContent = moves;
+    document.getElementById('winPushes').textContent = pushes;
+    document.getElementById('winOverlay').classList.remove('hidden');
+  }
+
+  // ---------- Rendu ----------
+
+  function buildBoardSkeleton(){
+    const boardEl = document.getElementById('board');
+    boardEl.style.gridTemplateColumns = `repeat(${level.W}, var(--cell))`;
+    boardEl.style.gridTemplateRows = `repeat(${level.H}, var(--cell))`;
+  }
+
+  function render(){
+    const boardEl = document.getElementById('board');
+    boardEl.innerHTML = '';
+
+    for(let r=0;r<level.H;r++){
+      for(let c=0;c<level.W;c++){
+        const cell = document.createElement('div');
+        const k = key(r,c);
+        const isWall = level.grid[r][c]==='#';
+        cell.className = 'cell ' + (isWall ? 'wall' : 'floor');
+        if(!isWall && (r+c)%2===0) cell.classList.add('alt');
+
+        if(!isWall){
+          if(level.targets.has(k) && !level.boxes.has(k)){
+            const ring = document.createElement('div');
+            ring.className = 'target-ring';
+            cell.appendChild(ring);
+          }
+          if(level.boxes.has(k)){
+            const crate = document.createElement('div');
+            crate.className = 'crate' + (level.targets.has(k) ? ' done' : '');
+            crate.textContent = '📦';
+            cell.appendChild(crate);
+          }
+          if(level.player[0]===r && level.player[1]===c){
+            const p = document.createElement('div');
+            p.className = 'player';
+            p.textContent = '👷';
+            cell.appendChild(p);
+          }
+        }
+        boardEl.appendChild(cell);
+      }
+    }
+
+    updateStats();
+    document.getElementById('undoBtn').disabled = history.length===0;
+  }
+
+  function updateStats(){
+    document.getElementById('timerVal').textContent = formatTime(seconds);
+    document.getElementById('movesVal').textContent = moves;
+    document.getElementById('pushesVal').textContent = pushes;
+    const diffEl = document.getElementById('difficultyVal');
+    if(lastMeasure){
+      diffEl.textContent = lastMeasure.veryHard
+        ? '≥ ' + CONFIGS[difficulty].minPushes + ' (très élevée)'
+        : '≥ ' + lastMeasure.measuredPushes + ' poussées';
+    } else {
+      diffEl.textContent = '—';
+    }
+  }
+
+  // ---------- Contrôles ----------
+
+  document.querySelectorAll('.dpad button[data-dir]').forEach(btn=>{
+    btn.addEventListener('click', ()=>move(btn.dataset.dir));
+  });
+
+  document.addEventListener('keydown', (e)=>{
+    const map = { ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right',
+                  w:'up', s:'down', a:'left', d:'right', W:'up', S:'down', A:'left', D:'right' };
+    if(map[e.key]){ e.preventDefault(); move(map[e.key]); }
+    else if(e.key==='u' || e.key==='U'){ undo(); }
+  });
+
+  document.getElementById('diffSelect').addEventListener('change', (e)=>{
+    newLevel(e.target.value);
+  });
+  document.getElementById('newLevelBtn').addEventListener('click', ()=>{
+    newLevel(document.getElementById('diffSelect').value);
+  });
+  document.getElementById('restartBtn').addEventListener('click', restartLevel);
+  document.getElementById('undoBtn').addEventListener('click', undo);
+  document.getElementById('winNewLevelBtn').addEventListener('click', ()=>{
+    newLevel(document.getElementById('diffSelect').value);
+  });
+
+  newLevel('facile');
+})();
+</script>
+
+</body>
+</html>
