@@ -1,0 +1,1533 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Orapa Mine</title>
+<meta name="game-title" content="Orapa Mine">
+<meta name="game-description" content="Un rayon, un point de sortie, une couleur : déduis où se cachent les 5 gemmes. Tracé du rayon activable ou non, mémo des couleurs exact, bloc-notes pour tes hypothèses. Solo ou duel local.">
+<meta name="game-emoji" content="💎">
+<meta name="game-tags" content="Déduction,Solo,Duel local">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --rock-black:#161310;
+    --rock-dark:#211b16;
+    --rock-mid:#2b241d;
+    --rock-light:#383026;
+    --gold:#c9a13a;
+    --gold-bright:#e6c467;
+    --ink:#ece4d3;
+    --ink-dim:#a89c85;
+    --card:#26201a;
+    --card-line:#463b2c;
+    --ok:#4caf6d;
+    --bad:#c85c4a;
+    --cell: clamp(24px, 6.6vw, 40px);
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(ellipse at 50% -10%, rgba(201,161,58,0.07), transparent 55%),
+      repeating-linear-gradient(115deg, rgba(255,255,255,0.012) 0 2px, transparent 2px 22px),
+      var(--rock-black);
+    color:var(--ink);
+    font-family:'Inter', sans-serif;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:32px 14px 60px;
+  }
+
+  header{ text-align:center; margin-bottom:2px; }
+  .eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.66rem;
+    letter-spacing:0.24em;
+    color:var(--gold);
+    text-transform:uppercase;
+    margin:0 0 6px;
+  }
+  h1{
+    font-family:'Cormorant Garamond', serif;
+    font-weight:700;
+    font-size:clamp(2.2rem, 6.4vw, 3.2rem);
+    letter-spacing:0.02em;
+    margin:0;
+    background:linear-gradient(180deg, var(--gold-bright), var(--gold) 65%, #8a6a1f);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .subtitle{ font-size:0.9rem; color:var(--ink-dim); margin:4px 0 0; font-style:italic; }
+
+  .toolbar{
+    display:flex; align-items:center; justify-content:center;
+    gap:12px; flex-wrap:wrap; margin:20px 0 6px;
+  }
+  .field{ display:flex; flex-direction:column; gap:4px; align-items:center; }
+  .field label{
+    font-family:'JetBrains Mono', monospace; font-size:0.63rem;
+    text-transform:uppercase; letter-spacing:0.08em; color:var(--ink-dim); font-weight:600;
+  }
+  select, button.btn{
+    font-family:'Inter', sans-serif; font-weight:600; font-size:0.84rem;
+    background:var(--card); color:var(--ink);
+    border:1.5px solid var(--card-line); border-radius:5px;
+    padding:8px 13px; cursor:pointer;
+  }
+  select:focus-visible, button.btn:focus-visible, .cell:focus-visible, .label-btn:focus-visible, .palette-slot:focus-visible{
+    outline:2px solid var(--gold-bright); outline-offset:2px;
+  }
+  button.btn:hover{ border-color:var(--gold); color:var(--gold-bright); }
+  button.btn:active{ transform:translateY(1px); }
+  button.btn:disabled{ opacity:0.35; cursor:not-allowed; }
+  button.btn.primary{ background:var(--gold); color:#241b06; border-color:var(--gold); }
+  button.btn.primary:hover{ background:var(--gold-bright); color:#241b06; }
+  button.btn.active-tool{ background:var(--gold); color:#241b06; border-color:var(--gold); }
+
+  .stats{
+    display:flex; gap:20px; justify-content:center; flex-wrap:wrap;
+    margin-bottom:16px; font-family:'JetBrains Mono', monospace; font-size:0.82rem;
+  }
+  .stat{ display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .stat .val{ font-weight:700; color:var(--gold); font-size:1.02rem; }
+  .stat .lbl{ font-size:0.58rem; text-transform:uppercase; letter-spacing:0.07em; color:var(--ink-dim); }
+
+  .legend{
+    display:flex; gap:14px; flex-wrap:wrap; justify-content:center;
+    margin:4px 0 18px; max-width:680px;
+  }
+  .legend-item{ display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .legend-item .glabel{ font-size:0.62rem; color:var(--ink-dim); font-family:'JetBrains Mono', monospace; }
+  .legend-item .gsize{ font-size:0.56rem; color:var(--ink-dim); opacity:0.7; }
+
+  .main-area{ display:flex; gap:26px; flex-wrap:wrap; justify-content:center; align-items:flex-start; }
+
+  .board-frame{
+    padding:12px; background:linear-gradient(160deg, var(--rock-mid), var(--rock-dark));
+    border:2px solid #3d3323; border-radius:6px;
+    box-shadow:0 16px 40px rgba(0,0,0,0.5);
+  }
+  .board-grid{
+    display:grid;
+    grid-template-columns: var(--cell) repeat(10, var(--cell)) var(--cell);
+    grid-template-rows: var(--cell) repeat(8, var(--cell)) var(--cell);
+  }
+  .label-btn{
+    background:var(--card); border:1px solid var(--card-line); border-radius:3px;
+    color:var(--ink-dim); font-family:'JetBrains Mono', monospace; font-weight:600;
+    font-size:calc(var(--cell)*0.34);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; position:relative;
+  }
+  .label-btn:hover{ background:var(--gold); color:#241b06; border-color:var(--gold); }
+  .label-btn:disabled{ cursor:not-allowed; opacity:0.5; }
+  .label-btn.used::after{
+    content:""; position:absolute; bottom:3px; width:5px; height:5px; border-radius:50%;
+    background:var(--gold);
+  }
+  .label-btn.spacer{ background:transparent; border:none; cursor:default; }
+
+  .cell{
+    position:relative;
+    background: var(--rock-light);
+    border-radius:2px;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.3);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+    overflow:hidden;
+  }
+  .cell.place-mode:hover{ box-shadow: inset 0 0 0 2px var(--gold-bright); }
+  .cell.ray-spark{
+    box-shadow: inset 0 0 0 2px var(--spark-color, var(--gold-bright)), 0 0 14px var(--spark-color, var(--gold-bright));
+  }
+  .cell.error-flash{
+    animation: err-flash 0.4s ease;
+  }
+  @keyframes err-flash{
+    0%,100%{ box-shadow: inset 0 0 0 1px rgba(0,0,0,0.3); }
+    50%{ box-shadow: inset 0 0 0 2px var(--bad); }
+  }
+
+  .note-mark{
+    font-size: calc(var(--cell)*0.42);
+    line-height:1;
+    pointer-events:none;
+    z-index:1;
+  }
+  .note-mark.dot{ color: var(--gold-bright); opacity:0.85; }
+  .note-mark.cross{ color: var(--bad); opacity:0.85; font-weight:700; }
+
+  #gemLayer{
+    position:relative;
+    pointer-events:none;
+  }
+  .gem-shape{
+    position:absolute;
+    pointer-events:none;
+    z-index:2;
+    transition: filter 0.25s ease;
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.45));
+  }
+  .placement-preview{
+    display:none;
+    z-index:3;
+    opacity:0.55;
+    filter: drop-shadow(0 0 6px rgba(230,196,103,0.5));
+    transition: left 0.06s linear, top 0.06s linear;
+  }
+  .placement-preview.invalid{
+    opacity:0.65;
+    filter: drop-shadow(0 0 6px rgba(200,92,74,0.6));
+  }
+
+  .toggle-inline{
+    display:flex; align-items:center; gap:6px;
+    font-family:'Inter', sans-serif; font-size:0.84rem; color:var(--ink);
+    background:var(--card); border:1.5px solid var(--card-line); border-radius:5px;
+    padding:8px 13px; cursor:pointer;
+  }
+  .toggle-inline input{ cursor:pointer; accent-color: var(--gold); }
+
+  .palette{
+    display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin:14px 0 4px;
+  }
+  .palette-slot{
+    display:flex; flex-direction:column; align-items:center; gap:4px;
+    padding:6px; border-radius:6px; border:1.5px solid transparent; cursor:pointer;
+    background:var(--card);
+  }
+  .palette-slot.armed{ border-color:var(--gold-bright); box-shadow:0 0 10px rgba(230,196,103,0.4); }
+  .palette-slot.used{ opacity:0.25; cursor:not-allowed; }
+  .palette-slot .glabel{ font-size:0.58rem; color:var(--ink-dim); font-family:'JetBrains Mono', monospace; }
+
+  .rotation-control{
+    display:none; align-items:center; gap:10px; justify-content:center;
+    margin:8px 0 2px; padding:8px 12px; background:var(--rock-dark); border-radius:6px;
+  }
+  .rotation-control.visible{ display:flex; }
+  .rotation-control .rc-label{ font-family:'JetBrains Mono', monospace; font-size:0.72rem; color:var(--ink-dim); }
+
+  .side-panel{
+    width:min(300px, 90vw);
+    background:var(--card);
+    border:1.5px solid var(--card-line);
+    border-radius:8px;
+    padding:16px 16px 18px;
+  }
+  .side-panel h3{
+    font-family:'Cormorant Garamond', serif; font-weight:700; color:var(--gold-bright);
+    margin:0 0 10px; font-size:1.15rem;
+  }
+  .shot-log{ list-style:none; margin:0; padding:0; max-height:260px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; }
+  .shot-log li{
+    display:flex; align-items:center; gap:8px;
+    font-family:'JetBrains Mono', monospace; font-size:0.78rem;
+    padding:6px 8px; background:var(--rock-dark); border-radius:4px;
+  }
+  .shot-log .swatch{ width:14px; height:14px; border-radius:50%; flex-shrink:0; border:1px solid rgba(255,255,255,0.2); }
+  .shot-log .swatch.none{ background:transparent; border:1px dashed var(--ink-dim); }
+  .shot-log .arrow{ color:var(--ink-dim); }
+  .empty-log{ color:var(--ink-dim); font-size:0.82rem; font-style:italic; }
+
+  .verify-result{
+    display:flex; gap:10px; align-items:center; justify-content:center;
+    margin-top:10px; font-family:'JetBrains Mono', monospace; font-size:0.85rem;
+  }
+
+  .pass-overlay, .win-overlay, .memo-overlay{
+    position:fixed; inset:0; background:rgba(15,12,9,0.82);
+    display:flex; align-items:center; justify-content:center; z-index:30; padding:20px;
+  }
+  .pass-overlay.hidden, .win-overlay.hidden, .memo-overlay.hidden{ display:none; }
+  .pass-card, .win-card{
+    background:var(--card); border:2px solid var(--gold); border-radius:8px;
+    padding:34px 30px; text-align:center; max-width:360px;
+    box-shadow:0 20px 50px rgba(0,0,0,0.5);
+  }
+  .pass-card h2, .win-card h2{
+    font-family:'Cormorant Garamond', serif; font-weight:700; color:var(--gold-bright);
+    margin:0 0 10px; font-size:1.5rem;
+  }
+  .pass-card p, .win-card p{ color:var(--ink-dim); font-size:0.88rem; margin:4px 0 18px; }
+
+  .memo-card{
+    background:var(--card); border:2px solid var(--gold); border-radius:8px;
+    padding:26px 26px 22px; max-width:600px; max-height:82vh; overflow-y:auto;
+    box-shadow:0 20px 50px rgba(0,0,0,0.5);
+  }
+  .memo-card h2{
+    font-family:'Cormorant Garamond', serif; font-weight:700; color:var(--gold-bright);
+    margin:0 0 6px; font-size:1.5rem; text-align:center;
+  }
+  .memo-card > p{ color:var(--ink-dim); font-size:0.85rem; text-align:center; margin:0 0 18px; }
+  .memo-section-title{
+    font-family:'JetBrains Mono', monospace; font-size:0.68rem; text-transform:uppercase;
+    letter-spacing:0.1em; color:var(--gold); margin:18px 0 8px;
+  }
+  .memo-bases{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .memo-base-chip{ display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .memo-swatch{ width:26px; height:26px; border-radius:50%; border:1px solid rgba(255,255,255,0.25); }
+  .memo-base-chip span{ font-size:0.62rem; color:var(--ink-dim); font-family:'JetBrains Mono', monospace; }
+  .memo-grid{
+    display:flex; flex-direction:column; gap:6px;
+  }
+  .memo-row{
+    display:flex; align-items:center; gap:8px;
+    background:var(--rock-dark); border-radius:5px; padding:7px 9px;
+    font-family:'JetBrains Mono', monospace; font-size:0.72rem;
+  }
+  .memo-row .memo-mini{ width:13px; height:13px; border-radius:50%; flex-shrink:0; border:1px solid rgba(255,255,255,0.2); }
+  .memo-row .plus{ color:var(--ink-dim); }
+  .memo-row .eq{ color:var(--ink-dim); margin-left:auto; margin-right:2px; }
+  .memo-close-bottom{ display:flex; justify-content:center; margin-top:20px; }
+
+  .setup-banner{
+    text-align:center; font-family:'JetBrains Mono', monospace; font-size:0.82rem;
+    color:var(--gold-bright); margin-bottom:10px;
+  }
+  .turn-banner{
+    text-align:center; font-family:'Cormorant Garamond', serif; font-weight:700;
+    color:var(--gold-bright); font-size:1.3rem; margin-bottom:10px;
+  }
+
+  footer.attribution{
+    margin-top:30px; font-family:'JetBrains Mono', monospace; font-size:0.72rem;
+    color:var(--ink-dim); opacity:0.6; letter-spacing:0.03em; text-align:center; max-width:520px;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .cell.error-flash{ animation:none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <p class="eyebrow">Mine de diamants d'Orapa</p>
+  <h1>ORAPA MINE</h1>
+  <p class="subtitle">Envoie un rayon, lis sa couleur, déduis où dorment les gemmes.</p>
+</header>
+
+<div class="toolbar">
+  <div class="field">
+    <label for="modeSelect">Mode</label>
+    <select id="modeSelect">
+      <option value="solo">Solo</option>
+      <option value="duel">Duel local (2 joueurs)</option>
+    </select>
+  </div>
+  <div class="field">
+    <label>&nbsp;</label>
+    <button class="btn primary" id="newGameBtn">💎 Nouvelle mine</button>
+  </div>
+  <div class="field">
+    <label>&nbsp;</label>
+    <button class="btn active-tool" id="toolFireBtn">🔦 Tirer</button>
+  </div>
+  <div class="field">
+    <label>&nbsp;</label>
+    <button class="btn" id="toolPlaceBtn">💎 Placer une hypothèse</button>
+  </div>
+  <div class="field">
+    <label>&nbsp;</label>
+    <button class="btn" id="toolNotesBtn">📝 Bloc-notes</button>
+  </div>
+  <div class="field">
+    <label>&nbsp;</label>
+    <button class="btn" id="memoBtn">📖 Mémo des couleurs</button>
+  </div>
+  <div class="field">
+    <label for="showTraceToggle">Tracé du rayon</label>
+    <label class="toggle-inline">
+      <input type="checkbox" id="showTraceToggle" checked>
+      <span>Afficher</span>
+    </label>
+  </div>
+</div>
+
+<div class="stats" id="statsBar"></div>
+
+<div class="legend" id="legend"></div>
+
+<div id="setupBanner" class="setup-banner" style="display:none;"></div>
+<div id="turnBanner" class="turn-banner" style="display:none;"></div>
+
+<div class="main-area">
+  <div class="board-frame">
+    <div class="board-grid" id="boardGrid"></div>
+    <div class="rotation-control" id="rotationControl">
+      <span class="rc-label">Orientation :</span>
+      <div id="rotationPreview"></div>
+      <button class="btn" id="rotateBtn">⟳ Tourner</button>
+    </div>
+    <div class="palette" id="palette"></div>
+    <div class="verify-result" id="verifyResult"></div>
+  </div>
+
+  <div class="side-panel" id="sidePanel">
+    <h3>Journal des rayons</h3>
+    <ul class="shot-log" id="shotLog"></ul>
+  </div>
+</div>
+
+<footer class="attribution">Orapa Mine · adaptation web, inspirée du jeu de déduction du même nom (Miraludo). Formes, rotations et règles de mélange de couleurs réinterprétées pour cette version.</footer>
+
+<div class="pass-overlay hidden" id="passOverlay">
+  <div class="pass-card">
+    <h2 id="passTitle">Passe l'écran</h2>
+    <p id="passText"></p>
+    <button class="btn primary" id="passContinueBtn">J'ai l'écran, continuer</button>
+  </div>
+</div>
+
+<div class="win-overlay hidden" id="winOverlay">
+  <div class="win-card">
+    <h2 id="winTitle">Mine décodée !</h2>
+    <p id="winText"></p>
+    <button class="btn primary" id="winNewGameBtn">Nouvelle mine</button>
+  </div>
+</div>
+
+<div class="memo-overlay hidden" id="memoOverlay">
+  <div class="memo-card">
+    <h2>Mémo des couleurs</h2>
+    <p>Chaque gemme touchée teinte le rayon. La couleur finale dépend de la <strong>combinaison exacte et de l'ordre</strong> des gemmes traversées — voici toutes les combinaisons répertoriées.</p>
+
+    <div class="memo-section-title">Les 4 couleurs de base</div>
+    <div class="memo-bases" id="memoBases"></div>
+
+    <div class="memo-section-title">Mélanges à deux gemmes</div>
+    <div class="memo-grid" id="memoGrid"></div>
+
+    <p style="margin-top:16px; font-size:0.78rem;">Une trajectoire qui touche deux fois la même couleur (les deux triangles blancs, par exemple) ne figure pas ci-dessus : sa couleur reste calculée, et le journal des rayons affiche alors la liste explicite des couleurs traversées.</p>
+
+    <div class="memo-close-bottom"><button class="btn primary" id="memoCloseBtn">Fermer</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- Constantes de plateau ----------
+
+  const W = 10, H = 8;
+  const BOTTOM_LETTERS = 'ABCDEFGHIJ'.split('');
+  const LEFT_LETTERS = 'KLMNOPQR'.split('');
+
+  // ---------- Gemmes : tailles et formes variées, orientables (rotation 0/90/180/270) ----------
+  // cells: offsets (dr,dc) depuis l'ancre (coin haut-gauche de la forme) à l'orientation 0°.
+
+  const BASE_COLORS = {
+    Rouge: '#d9503a',
+    Or:    '#e8b23e',
+    Bleu:  '#3d7fe0',
+    Blanc: '#eef1f3',
+  };
+
+  // 5 gemmes, tailles et formes fidèles à la photo : un parallélogramme rouge (3 cases),
+  // un triangle or à angle droit (2x2 cases), un losange bleu (4 cases), et deux grands
+  // triangles blancs mirroirs, aplatis : base large (4) et pointe courte (2), plutôt
+  // qu'une longue pointe effilée.
+  // Seul "outline" est défini : les cases et leur physique en sont dérivées automatiquement
+  // (voir deriveCells), pour que le rayon rebondisse toujours de façon cohérente avec la
+  // silhouette réellement affichée.
+  const GEM_SET = [
+    { id:0, name:'Parallélogramme rouge', colorName:'Rouge', color: BASE_COLORS.Rouge,
+      outline:[ {dr:0,dc:1}, {dr:0,dc:3}, {dr:1,dc:2}, {dr:1,dc:0} ] },
+
+    { id:1, name:'Triangle or', colorName:'Or', color: BASE_COLORS.Or,
+      outline:[ {dr:0,dc:0}, {dr:0,dc:2}, {dr:2,dc:0} ] },
+
+    { id:2, name:'Losange bleu', colorName:'Bleu', color: BASE_COLORS.Bleu,
+      outline:[ {dr:0,dc:1}, {dr:1,dc:2}, {dr:2,dc:1}, {dr:1,dc:0} ] },
+
+    { id:3, name:'Grand triangle blanc A', colorName:'Blanc', color: BASE_COLORS.Blanc,
+      outline:[ {dr:0,dc:0}, {dr:0,dc:4}, {dr:2,dc:2} ] },
+
+    { id:4, name:'Grand triangle blanc B', colorName:'Blanc', color: BASE_COLORS.Blanc,
+      outline:[ {dr:2,dc:0}, {dr:2,dc:4}, {dr:0,dc:2} ] },
+  ];
+
+  // Tableau exact du mémo photographié : l'ordre dans lequel les gemmes sont touchées compte
+  // (ex : Or→Gris→Bleu donne Noir, alors que Or→Bleu→Gris donne Vert clair).
+  const COLOR_CHART = [
+    { seq:['Rouge','Or'],                name:'Orange',        hex:'#e08a3c' },
+    { seq:['Rouge','Bleu'],              name:'Violet',        hex:'#9b5cd6' },
+    { seq:['Or','Bleu'],                 name:'Vert',          hex:'#4caf6d' },
+    { seq:['Rouge','Or','Blanc'],        name:'Orange clair',  hex:'#f2b97a' },
+    { seq:['Rouge','Bleu','Blanc'],      name:'Violet clair',  hex:'#c9a8e8' },
+    { seq:['Or','Bleu','Blanc'],         name:'Vert clair',    hex:'#a8d8b0' },
+    { seq:['Rouge','Blanc'],             name:'Rose',          hex:'#e8a3ad' },
+    { seq:['Or','Blanc'],                name:'Citron',        hex:'#e8d878' },
+    { seq:['Bleu','Blanc'],              name:'Bleu ciel',     hex:'#8fc9ea' },
+    { seq:['Or','Blanc','Bleu'],         name:'Noir',          hex:'#2a2a2e' },
+    { seq:['Rouge','Or','Bleu','Blanc'], name:'Gris',          hex:'#9a9a9e' },
+  ];
+
+  function arraysEqual(a,b){
+    return a.length===b.length && a.every((v,i)=>v===b[i]);
+  }
+
+  function resolveColor(hitSequence){
+    if(hitSequence.length===0) return { hex:null, name:null };
+    if(hitSequence.length===1){
+      return { hex: BASE_COLORS[hitSequence[0]], name: hitSequence[0] };
+    }
+    const match = COLOR_CHART.find(entry=>arraysEqual(entry.seq, hitSequence));
+    if(match) return { hex: match.hex, name: match.name };
+    // combinaison absente du mémo (ex : deux gemmes blanches touchées) : nom explicite
+    // qui énumère les couleurs traversées, plutôt qu'une étiquette vague.
+    let hex = null;
+    hitSequence.forEach(colorName=>{ hex = mixColor(hex, BASE_COLORS[colorName]); });
+    return { hex, name: hitSequence.join(' + ') };
+  }
+
+  function rot1(pt){ return { dr: pt.dc, dc: -pt.dr }; }
+
+  function cellCorners(c){
+    return [ {dr:c.dr,dc:c.dc}, {dr:c.dr,dc:c.dc+1}, {dr:c.dr+1,dc:c.dc}, {dr:c.dr+1,dc:c.dc+1} ];
+  }
+
+  // ---------- Dérivation automatique des cases depuis le contour ----------
+  // Le contour (polygone convexe : triangle, losange, parallélogramme) est la SEULE source
+  // de vérité pour la physique. Chaque case est classée en analysant où passe réellement
+  // le bord du polygone à travers elle, ce qui garantit que le rayon rebondit toujours de
+  // façon cohérente avec la forme affichée à l'écran — aucun risque de désaccord entre
+  // ce qui se voit et ce qui se calcule.
+
+  function sideValue(p1,p2,pt){
+    return (p2.dc-p1.dc)*(pt.dr-p1.dr) - (p2.dr-p1.dr)*(pt.dc-p1.dc);
+  }
+
+  // Classe un point par rapport à un polygone convexe : 'inside', 'boundary' ou 'outside'.
+  function classifyPoint(outline, pt){
+    let hasPos=false, hasNeg=false, hasZero=false;
+    for(let i=0;i<outline.length;i++){
+      const p1=outline[i], p2=outline[(i+1)%outline.length];
+      const s = sideValue(p1,p2,pt);
+      if(s>0) hasPos=true; else if(s<0) hasNeg=true; else hasZero=true;
+    }
+    if(hasPos && hasNeg) return 'outside';
+    return hasZero ? 'boundary' : 'inside';
+  }
+
+  // Classe une case (r,c) : null (hors de la forme), 'wall' (entièrement solide ou coupée par
+  // un bord droit — se comporte comme un mur dans les deux cas), 'slash' ou 'backslash' (le
+  // bord du polygone la traverse en diagonale, d'un coin à l'autre).
+  function classifyCell(outline, r, c){
+    const TL = classifyPoint(outline, {dr:r,   dc:c});
+    const TR = classifyPoint(outline, {dr:r,   dc:c+1});
+    const BL = classifyPoint(outline, {dr:r+1, dc:c});
+    const BR = classifyPoint(outline, {dr:r+1, dc:c+1});
+    const solid = x => x!=='outside';
+    const nSolid = [TL,TR,BL,BR].filter(solid).length;
+    if(nSolid===0) return null; // aucun contact : la case est hors de la gemme
+    if(BL==='boundary' && TR==='boundary' && solid(TL)!==solid(BR)) return 'slash';
+    if(TL==='boundary' && BR==='boundary' && solid(TR)!==solid(BL)) return 'backslash';
+    // tout le reste (bord plat, coin, pointe qui ne fait qu'effleurer la case) : un mur —
+    // toute portion de gemme, même la pointe la plus fine, doit affecter le rayon.
+    return 'wall';
+  }
+
+  function deriveCells(outline, boundW, boundH){
+    const cells = [];
+    for(let r=0;r<boundH;r++){
+      for(let c=0;c<boundW;c++){
+        const type = classifyCell(outline, r, c);
+        if(type) cells.push({ r, c, type });
+      }
+    }
+    return cells;
+  }
+
+  // Fait tourner une gemme de 0/90/180/270°. Le contour est tourné puis les cases (et leur
+  // type physique) sont re-dérivées à neuf de ce contour tourné : outline et cells restent
+  // ainsi TOUJOURS parfaitement cohérents entre eux, quelle que soit l'orientation.
+  function rotateGem(gem, rotation){
+    const times = ((rotation%4)+4)%4;
+    function rotN(pt){ let p = pt; for(let k=0;k<times;k++) p = rot1(p); return p; }
+
+    const rotatedOutline = gem.outline.map(p => rotN({dr:p.dr, dc:p.dc}));
+    const minDr = Math.min(...rotatedOutline.map(p=>p.dr));
+    const minDc = Math.min(...rotatedOutline.map(p=>p.dc));
+    const maxDr = Math.max(...rotatedOutline.map(p=>p.dr));
+    const maxDc = Math.max(...rotatedOutline.map(p=>p.dc));
+    const outline = rotatedOutline.map(p => ({ r: p.dr-minDr, c: p.dc-minDc }));
+
+    const boundW = Math.round((maxDc-minDc)*100)/100;
+    const boundH = Math.round((maxDr-minDr)*100)/100;
+    const cells = deriveCells(outline.map(p=>({dr:p.r,dc:p.c})), boundW, boundH);
+
+    return { cells, outline, boundW, boundH };
+  }
+
+  function outlineToClipPath(outline, boundW, boundH){
+    const pts = outline.map(p => `${(p.c/boundW*100).toFixed(1)}% ${(p.r/boundH*100).toFixed(1)}%`).join(', ');
+    return `polygon(${pts})`;
+  }
+
+  // Points d'entrée en coordonnées CONTINUES (x=colonne, y=ligne), au centre de chaque case
+  // du bord — nécessaire pour une vraie géométrie de rayon (pas un simple pas-à-pas discret).
+  function entryPointsContinuous(){
+    const pts = {};
+    for(let x=0;x<W;x++) pts[String(x+1)]      = { px:x+0.5, py:0, dx:0,  dy:1 };
+    for(let y=0;y<H;y++) pts[String(11+y)]     = { px:W,     py:y+0.5, dx:-1, dy:0 };
+    for(let x=0;x<W;x++) pts[BOTTOM_LETTERS[x]] = { px:x+0.5, py:H, dx:0,  dy:-1 };
+    for(let y=0;y<H;y++) pts[LEFT_LETTERS[y]]   = { px:0,     py:y+0.5, dx:1,  dy:0 };
+    return pts;
+  }
+  const ENTRY = entryPointsContinuous();
+
+  function key(r,c){ return r+','+c; }
+
+  function mixColor(current, hex){
+    if(!current) return hex;
+    const a = parseInt(current.slice(1),16), b = parseInt(hex.slice(1),16);
+    const ar=(a>>16)&255, ag=(a>>8)&255, ab=a&255;
+    const br=(b>>16)&255, bg=(b>>8)&255, bb=b&255;
+    const mix = (x,y)=>Math.round((x+y)/2);
+    const toHex = n=>n.toString(16).padStart(2,'0');
+    return '#'+toHex(mix(ar,br))+toHex(mix(ag,bg))+toHex(mix(ab,bb));
+  }
+
+  // ---------- Simulation géométrique continue du rayon ----------
+  // Chaque gemme est un vrai polygone (son contour). Le rayon est suivi en coordonnées
+  // continues et rebondit exactement là où il croise une arête réelle, puis repart en
+  // ligne droite — comme un objet solide convexe : impossible qu'il "entre" dans une
+  // gemme et rebondisse plusieurs fois entre ses propres arêtes internes.
+
+  function buildEdges(placements){
+    const edges = [];
+    placements.forEach(p=>{
+      const gem = GEM_SET.find(g=>g.id===p.gemId);
+      const anchorR = Math.min(...p.absCells.map(c=>c.r));
+      const anchorC = Math.min(...p.absCells.map(c=>c.c));
+      const { outline } = rotateGem(gem, p.rotation||0);
+      const absOutline = outline.map(pt=>({ r: pt.r+anchorR, c: pt.c+anchorC }));
+      for(let i=0;i<absOutline.length;i++){
+        const p1 = absOutline[i], p2 = absOutline[(i+1)%absOutline.length];
+        edges.push({ x1:p1.c, y1:p1.r, x2:p2.c, y2:p2.r, colorName: gem.colorName });
+      }
+    });
+    return edges;
+  }
+
+  function intersectRaySegment(px,py,dx,dy,seg,excludeEdge){
+    if(seg===excludeEdge) return null;
+    if(dx!==0){
+      if(seg.y2===seg.y1) return null; // arête parallèle au rayon horizontal
+      const s = (py-seg.y1)/(seg.y2-seg.y1);
+      if(s<-1e-9 || s>1+1e-9) return null;
+      const x = seg.x1+s*(seg.x2-seg.x1);
+      const t = (x-px)/dx;
+      if(t<=-1e-9) return null;
+      return { t: Math.max(t,0), x, y:py };
+    } else {
+      if(seg.x2===seg.x1) return null; // arête parallèle au rayon vertical
+      const s = (px-seg.x1)/(seg.x2-seg.x1);
+      if(s<-1e-9 || s>1+1e-9) return null;
+      const y = seg.y1+s*(seg.y2-seg.y1);
+      const t = (y-py)/dy;
+      if(t<=-1e-9) return null;
+      return { t: Math.max(t,0), x:px, y };
+    }
+  }
+
+  function reflectDirection(dx,dy,seg){
+    let ex=seg.x2-seg.x1, ey=seg.y2-seg.y1;
+    const len = Math.hypot(ex,ey);
+    ex/=len; ey/=len;
+    const nx=-ey, ny=ex;
+    const dot = dx*nx+dy*ny;
+    const rdx = dx-2*dot*nx, rdy = dy-2*dot*ny;
+    return [Math.round(rdx), Math.round(rdy)]; // arêtes à 0/45/90° -> résultat toujours cardinal exact
+  }
+
+  function exitLabelContinuous(px,py,dx,dy){
+    if(dy>0) return BOTTOM_LETTERS[Math.max(0,Math.min(W-1,Math.floor(px)))];
+    if(dy<0) return String(Math.max(0,Math.min(W-1,Math.floor(px)))+1);
+    if(dx>0) return String(11+Math.max(0,Math.min(H-1,Math.floor(py))));
+    return LEFT_LETTERS[Math.max(0,Math.min(H-1,Math.floor(py)))];
+  }
+
+  // edges : liste d'arêtes {x1,y1,x2,y2,colorName} construite via buildEdges(placements)
+  function simulateRay(edges, entryCode){
+    let {px,py,dx,dy} = ENTRY[entryCode];
+    const hitSequence = [];
+    const points = [{px,py}];
+    let lastEdge = null;
+    for(let bounce=0; bounce<60; bounce++){
+      let tBoundary;
+      if(dx>0) tBoundary=(W-px)/dx;
+      else if(dx<0) tBoundary=(0-px)/dx;
+      else if(dy>0) tBoundary=(H-py)/dy;
+      else tBoundary=(0-py)/dy;
+
+      let best = null;
+      for(const edge of edges){
+        const hit = intersectRaySegment(px,py,dx,dy,edge,lastEdge);
+        if(hit && hit.t<tBoundary+1e-9 && (!best || hit.t<best.t)) best = { ...hit, edge };
+      }
+
+      if(!best){
+        const exitPx = px+dx*tBoundary, exitPy = py+dy*tBoundary;
+        points.push({px:exitPx, py:exitPy});
+        const { hex, name } = resolveColor(hitSequence);
+        return { exit: exitLabelContinuous(exitPx,exitPy,dx,dy), color:hex, colorName:name, hitSequence, points };
+      }
+      px = best.x; py = best.y;
+      points.push({px,py});
+      hitSequence.push(best.edge.colorName);
+      lastEdge = best.edge;
+      [dx,dy] = reflectDirection(dx,dy,best.edge);
+    }
+    const { hex, name } = resolveColor(hitSequence);
+    return { exit:null, color:hex, colorName:name, hitSequence, points, anomaly:true };
+  }
+
+  // Convertit la trajectoire continue (segments entre rebonds) en une suite de cases (r,c)
+  // à faire scintiller pour l'animation — purement visuel, sans effet sur la physique.
+  function pointsToCellPath(points){
+    const path = [];
+    const pushCell = (px,py)=>{
+      const r = Math.max(0, Math.min(H-1, Math.floor(py)));
+      const c = Math.max(0, Math.min(W-1, Math.floor(px)));
+      const last = path[path.length-1];
+      if(!last || last[0]!==r || last[1]!==c) path.push([r,c]);
+    };
+    for(let i=0;i<points.length-1;i++){
+      const a = points[i], b = points[i+1];
+      const dist = Math.hypot(b.px-a.px, b.py-a.py);
+      const steps = Math.max(1, Math.ceil(dist/0.5));
+      for(let s=0; s<=steps; s++){
+        const t = s/steps;
+        pushCell(a.px+(b.px-a.px)*t, a.py+(b.py-a.py)*t);
+      }
+    }
+    return path;
+  }
+
+  function isPlacementValid(absCells, existingPlacements){
+    if(absCells.some(c=>c.r<0||c.r>=H||c.c<0||c.c>=W)) return false;
+    const occupied = new Set();
+    existingPlacements.forEach(p=>p.absCells.forEach(c=>occupied.add(key(c.r,c.c))));
+    return absCells.every(c=>!occupied.has(key(c.r,c.c)));
+  }
+
+  function generateHiddenBoard(){
+    for(let globalAttempt=0; globalAttempt<30; globalAttempt++){
+      const placements = [];
+      const order = shuffle(GEM_SET.map(g=>g.id));
+      let ok = true;
+      for(const gemId of order){
+        const gem = GEM_SET.find(g=>g.id===gemId);
+        let placed = false;
+        for(let attempt=0; attempt<200; attempt++){
+          const rotation = Math.floor(Math.random()*4);
+          const shape = rotateGem(gem, rotation);
+          const anchorR = Math.floor(Math.random()*H);
+          const anchorC = Math.floor(Math.random()*W);
+          const absCells = shape.cells.map(s=>({ r:anchorR+s.r, c:anchorC+s.c, type:s.type }));
+          if(isPlacementValid(absCells, placements)){
+            placements.push({ gemId, absCells, rotation, anchorR, anchorC });
+            placed = true;
+            break;
+          }
+        }
+        if(!placed){ ok=false; break; }
+      }
+      if(ok) return { placements, edges: buildEdges(placements) };
+    }
+    return { placements: [], edges: [] };
+  }
+
+  function shuffle(arr){
+    for(let i=arr.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [arr[i],arr[j]] = [arr[j],arr[i]];
+    }
+    return arr;
+  }
+
+  function shade(hex, amt){
+    const n = parseInt(hex.slice(1),16);
+    let r=(n>>16)&255, g=(n>>8)&255, b=n&255;
+    r=Math.max(0,Math.min(255,r+amt)); g=Math.max(0,Math.min(255,g+amt)); b=Math.max(0,Math.min(255,b+amt));
+    return '#'+[r,g,b].map(x=>x.toString(16).padStart(2,'0')).join('');
+  }
+
+  // ---------- État du jeu ----------
+
+  let mode = 'solo';
+  let toolMode = 'fire';       // 'fire' | 'place' | 'notes'
+  let showTrace = true;        // afficher ou non l'animation du trajet du rayon
+  let armedGemId = null;
+  let currentRotation = 0;
+
+  let solo = null;  // { hidden:{placements,edges}, shots:[], guessPlacements:[], usedEntries:Set, won:false }
+  let duel = null;
+
+  function newGame(){
+    mode = document.getElementById('modeSelect').value;
+    toolMode = 'fire';
+    armedGemId = null; currentRotation = 0;
+    document.getElementById('winOverlay').classList.add('hidden');
+    if(mode==='solo') startSolo();
+    else startDuelSetup();
+  }
+
+  // ---------- Mode Solo ----------
+
+  function startSolo(){
+    solo = {
+      hidden: generateHiddenBoard(),
+      shots: [],
+      guessPlacements: [],
+      notes: {},
+      usedEntries: new Set(),
+      won: false,
+    };
+    duel = null;
+    document.getElementById('setupBanner').style.display='none';
+    document.getElementById('turnBanner').style.display='none';
+    render();
+  }
+
+  function soloFire(entryCode){
+    if(solo.won) return;
+    const res = simulateRay(solo.hidden.edges, entryCode);
+    solo.usedEntries.add(entryCode);
+    solo.shots.push({ entry: entryCode, exit: res.exit, color: res.color, colorName: res.colorName });
+    animatePath(pointsToCellPath(res.points), res.color, ()=>{ render(); });
+  }
+
+  function soloVerify(){
+    const { correct, perGem } = scorePlacements(solo.hidden.placements, solo.guessPlacements);
+    renderVerifyMarksByGem(perGem, solo.guessPlacements);
+    document.getElementById('verifyResult').innerHTML =
+      `<span>${correct} / ${GEM_SET.length} gemmes correctement placées</span>`;
+    if(correct===GEM_SET.length){
+      solo.won = true;
+      showWin('La mine est décodée !', `Tu as trouvé les ${GEM_SET.length} gemmes en ${solo.shots.length} rayon(s).`);
+    }
+  }
+
+  // ---------- Mode Duel ----------
+
+  function emptyPlayer(){
+    return { placements: [], guessPlacements: [], notes: {}, shots: [] };
+  }
+
+  function startDuelSetup(){
+    duel = {
+      phase: 'setup1',
+      players: { 1: emptyPlayer(), 2: emptyPlayer() },
+      pendingSetupPlayer: 1,
+      winner: null,
+    };
+    solo = null;
+    toolMode = 'place';
+    render();
+  }
+
+  function duelConfirmSetup(){
+    const p = duel.pendingSetupPlayer;
+    const player = duel.players[p];
+    if(player.placements.length !== GEM_SET.length){
+      alert(`Place tes ${GEM_SET.length} gemmes avant de valider.`);
+      return;
+    }
+    if(p===1){
+      showPass('Passe l\'écran au Joueur 2', 'Le Joueur 2 va placer ses gemmes en secret.', ()=>{
+        duel.phase = 'setup2';
+        duel.pendingSetupPlayer = 2;
+        armedGemId = null; currentRotation = 0;
+        render();
+      });
+    } else {
+      showPass('Passe l\'écran au Joueur 1', 'La partie commence : Joueur 1 joue en premier.', ()=>{
+        duel.phase = 'turn1';
+        toolMode = 'fire';
+        render();
+      });
+    }
+  }
+
+  function duelFire(entryCode){
+    const current = duel.phase==='turn1' ? 1 : 2;
+    const opponent = current===1 ? 2 : 1;
+    const res = simulateRay(buildEdges(duel.players[opponent].placements), entryCode);
+    duel.players[current].shots.push({ entry: entryCode, exit: res.exit, color: res.color, colorName: res.colorName });
+    animatePath(pointsToCellPath(res.points), res.color, ()=>{ endDuelTurn(); });
+  }
+
+  function duelVerify(){
+    const current = duel.phase==='turn1' ? 1 : 2;
+    const opponent = current===1 ? 2 : 1;
+    const { correct, perGem } = scorePlacements(duel.players[opponent].placements, duel.players[current].guessPlacements);
+    renderVerifyMarksByGem(perGem, duel.players[current].guessPlacements);
+    document.getElementById('verifyResult').innerHTML =
+      `<span>${correct} / ${GEM_SET.length} gemmes correctement placées</span>`;
+
+    if(correct===GEM_SET.length){
+      duel.phase='won'; duel.winner=current;
+      showWin(`Le Joueur ${current} gagne !`, `Il a percé le secret de la mine adverse.`);
+    } else {
+      setTimeout(()=>{ endDuelTurn(); }, 1400);
+    }
+  }
+
+  function endDuelTurn(){
+    const current = duel.phase==='turn1' ? 1 : 2;
+    const next = current===1 ? 2 : 1;
+    showPass(`Passe l'écran au Joueur ${next}`, `Au tour du Joueur ${next}.`, ()=>{
+      duel.phase = next===1 ? 'turn1' : 'turn2';
+      armedGemId = null; currentRotation = 0;
+      toolMode = 'fire';
+      render();
+    });
+  }
+
+  // ---------- Vérification (par ensembles de cases, indépendant de la rotation choisie) ----------
+
+  // Les deux grands triangles blancs sont visuellement identiques (même couleur, même rayon
+  // de déduction) : peu importe lequel des deux le joueur croit placer où, seule la bonne
+  // occupation des DEUX emplacements compte.
+  const EQUIVALENT_GROUPS = [[3,4]];
+
+  function permutationsOf(arr){
+    if(arr.length<=1) return [arr];
+    const result=[];
+    arr.forEach((item,i)=>{
+      const rest = arr.slice(0,i).concat(arr.slice(i+1));
+      permutationsOf(rest).forEach(p=>result.push([item,...p]));
+    });
+    return result;
+  }
+
+  function placementsToCellSets(placements){
+    const out = {};
+    placements.forEach(p=>{
+      out[p.gemId] = new Set(p.absCells.map(c=>key(c.r,c.c)));
+    });
+    return out;
+  }
+  function setsEqual(a,b){
+    if(a.size!==b.size || a.size===0) return false;
+    for(const x of a) if(!b.has(x)) return false;
+    return true;
+  }
+  function scorePlacements(realPlacements, guessPlacements){
+    const real = placementsToCellSets(realPlacements);
+    const guess = placementsToCellSets(guessPlacements);
+    let correct = 0;
+    const perGem = {};
+    const grouped = new Set(EQUIVALENT_GROUPS.flat());
+
+    GEM_SET.forEach(g=>{
+      if(grouped.has(g.id)) return;
+      const ok = real[g.id] ? setsEqual(real[g.id], guess[g.id]||new Set()) : false;
+      perGem[g.id] = ok;
+      if(ok) correct++;
+    });
+
+    EQUIVALENT_GROUPS.forEach(group=>{
+      let bestCount=-1, bestPerm=null;
+      permutationsOf(group).forEach(perm=>{
+        let count=0;
+        group.forEach((realId,i)=>{
+          if(real[realId] && setsEqual(real[realId], guess[perm[i]]||new Set())) count++;
+        });
+        if(count>bestCount){ bestCount=count; bestPerm=perm; }
+      });
+      group.forEach((realId,i)=>{
+        const guessId = bestPerm[i];
+        const ok = real[realId] ? setsEqual(real[realId], guess[guessId]||new Set()) : false;
+        perGem[guessId] = ok;
+        if(ok) correct++;
+      });
+    });
+
+    return { correct, perGem };
+  }
+
+  // ---------- Pass / Win overlays ----------
+
+  function showPass(title, text, onContinue){
+    document.getElementById('passTitle').textContent = title;
+    document.getElementById('passText').textContent = text;
+    const overlay = document.getElementById('passOverlay');
+    overlay.classList.remove('hidden');
+    const btn = document.getElementById('passContinueBtn');
+    const handler = ()=>{
+      overlay.classList.add('hidden');
+      btn.removeEventListener('click', handler);
+      onContinue();
+    };
+    btn.addEventListener('click', handler);
+  }
+
+  function showWin(title, text){
+    document.getElementById('winTitle').textContent = title;
+    document.getElementById('winText').textContent = text;
+    document.getElementById('winOverlay').classList.remove('hidden');
+  }
+
+  // ---------- Placement (palette + rotation + plateau) ----------
+
+  function currentPlacements(){
+    if(mode==='solo') return solo.guessPlacements;
+    if(duel.phase==='setup1' || duel.phase==='setup2') return duel.players[duel.pendingSetupPlayer].placements;
+    const current = duel.phase==='turn1' ? 1 : 2;
+    return duel.players[current].guessPlacements;
+  }
+
+  // Le bloc-notes suit le même plateau que currentPlacements() (la mine que l'on est
+  // en train de sonder), mais reste indépendant des hypothèses de gemmes posées.
+  function currentNotes(){
+    if(mode==='solo') return solo.notes;
+    if(duel.phase==='setup1' || duel.phase==='setup2') return duel.players[duel.pendingSetupPlayer].notes;
+    const current = duel.phase==='turn1' ? 1 : 2;
+    return duel.players[current].notes;
+  }
+
+  const NOTE_CYCLE = [undefined, 'dot', 'cross'];
+
+  function toggleNote(r,c){
+    const notes = currentNotes();
+    const k = key(r,c);
+    const idx = NOTE_CYCLE.indexOf(notes[k]);
+    const next = NOTE_CYCLE[(idx+1) % NOTE_CYCLE.length];
+    if(next===undefined) delete notes[k];
+    else notes[k] = next;
+    render();
+  }
+
+  function clearNotes(){
+    const notes = currentNotes();
+    Object.keys(notes).forEach(k=>delete notes[k]);
+    render();
+  }
+
+  function armGem(gemId){
+    const placements = currentPlacements();
+    if(placements.some(p=>p.gemId===gemId)) return;
+    armedGemId = (armedGemId===gemId) ? null : gemId;
+    currentRotation = 0;
+    render();
+  }
+
+  function flashError(r,c){
+    const el = getCellEl(r,c);
+    if(el){ el.classList.add('error-flash'); setTimeout(()=>el.classList.remove('error-flash'), 420); }
+  }
+
+  function onCellClick(r,c){
+    if(toolMode==='notes'){ toggleNote(r,c); return; }
+    if(toolMode!=='place') return;
+    const placements = currentPlacements();
+
+    const existingIdx = placements.findIndex(p=>p.absCells.some(cell=>cell.r===r&&cell.c===c));
+    if(existingIdx>=0){
+      placements.splice(existingIdx,1);
+      render();
+      return;
+    }
+
+    if(armedGemId===null) return;
+    const gem = GEM_SET.find(g=>g.id===armedGemId);
+    const shape = rotateGem(gem, currentRotation);
+    const absCells = shape.cells.map(s=>({ r:r+s.r, c:c+s.c, type:s.type }));
+
+    if(!isPlacementValid(absCells, placements)){
+      flashError(r,c);
+      return;
+    }
+    placements.push({ gemId: armedGemId, absCells, rotation: currentRotation, anchorR: r, anchorC: c });
+    armedGemId = null;
+    render();
+  }
+
+  function clearPlacements(){
+    const placements = currentPlacements();
+    placements.length = 0;
+    armedGemId = null;
+    document.getElementById('verifyResult').innerHTML = '';
+    render();
+  }
+
+  // ---------- Animation des rayons ----------
+
+  function getCellEl(r,c){
+    return document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
+  }
+
+  function animatePath(path, color, onDone){
+    document.querySelectorAll('.label-btn').forEach(b=>b.disabled=true);
+
+    if(!showTrace){
+      // Sans le tracé : un bref flash de couleur, sans révéler la trajectoire à l'intérieur
+      // du plateau (qui pourrait trahir la position des gemmes rien qu'en la regardant).
+      setTimeout(()=>{
+        document.querySelectorAll('.label-btn').forEach(b=>b.disabled=false);
+        onDone();
+      }, 320);
+      return;
+    }
+
+    path.forEach(([r,c], i)=>{
+      setTimeout(()=>{
+        const el = getCellEl(r,c);
+        if(el){
+          el.style.setProperty('--spark-color', color || '#e6c467');
+          el.classList.add('ray-spark');
+          setTimeout(()=>el.classList.remove('ray-spark'), 260);
+        }
+      }, i*55);
+    });
+    setTimeout(()=>{
+      document.querySelectorAll('.label-btn').forEach(b=>b.disabled=false);
+      onDone();
+    }, path.length*55 + 260);
+  }
+
+  function renderVerifyMarksByGem(perGem, placements){
+    placements.forEach(p=>{
+      const ok = perGem[p.gemId];
+      const shapeEl = document.querySelector(`.gem-shape[data-gem-id="${p.gemId}"]`);
+      if(shapeEl){
+        shapeEl.style.filter = ok
+          ? 'drop-shadow(0 0 8px #4caf6d) saturate(1.4)'
+          : 'drop-shadow(0 0 8px #c85c4a) saturate(0.25) brightness(0.75)';
+      }
+    });
+    setTimeout(()=>{
+      document.querySelectorAll('.gem-shape').forEach(el=>{ el.style.filter=''; });
+    }, 1800);
+  }
+
+  // ---------- Rendu visuel des gemmes (silhouette polygonale) ----------
+
+  function buildShapeIcon(gem, rotation, px){
+    const { outline, boundW, boundH } = rotateGem(gem, rotation);
+    const wrap = document.createElement('div');
+    wrap.style.position = 'relative';
+    wrap.style.width = (boundW*px)+'px';
+    wrap.style.height = (boundH*px)+'px';
+    const shape = document.createElement('div');
+    shape.style.position='absolute'; shape.style.inset='0';
+    shape.style.background = `linear-gradient(155deg, ${gem.color}, ${shade(gem.color,-35)})`;
+    shape.style.clipPath = outlineToClipPath(outline, boundW, boundH);
+    shape.style.boxShadow = 'inset 0 0 0 1px rgba(255,255,255,0.25)';
+    wrap.appendChild(shape);
+    return wrap;
+  }
+
+  // Ajoute au plateau une forme (une par gemme posée) qui recouvre ses cases avec sa vraie
+  // silhouette (triangle, losange, parallélogramme), positionnée via la grille CSS elle-même.
+  function appendPlacementShape(layerEl, placement){
+    const gem = GEM_SET.find(g=>g.id===placement.gemId);
+    const rotation = placement.rotation || 0;
+    const { outline, boundW, boundH } = rotateGem(gem, rotation);
+    const anchorR = Math.min(...placement.absCells.map(c=>c.r));
+    const anchorC = Math.min(...placement.absCells.map(c=>c.c));
+
+    const shape = document.createElement('div');
+    shape.className = 'gem-shape';
+    shape.dataset.gemId = placement.gemId;
+    shape.style.left   = (anchorC / W * 100) + '%';
+    shape.style.top    = (anchorR / H * 100) + '%';
+    shape.style.width  = (boundW  / W * 100) + '%';
+    shape.style.height = (boundH  / H * 100) + '%';
+    shape.style.background = `linear-gradient(155deg, ${gem.color}, ${shade(gem.color,-35)})`;
+    shape.style.clipPath = outlineToClipPath(outline, boundW, boundH);
+    layerEl.appendChild(shape);
+  }
+
+  // ---------- Rendu ----------
+
+  function renderLegend(){
+    const el = document.getElementById('legend');
+    el.innerHTML = '';
+    GEM_SET.forEach(gem=>{
+      const item = document.createElement('div');
+      item.className = 'legend-item';
+      item.appendChild(buildShapeIcon(gem, 0, 16));
+      const lbl = document.createElement('span');
+      lbl.className = 'glabel';
+      lbl.textContent = gem.name;
+      item.appendChild(lbl);
+      const size = document.createElement('span');
+      size.className = 'gsize';
+      const nCells = rotateGem(gem, 0).cells.length;
+      size.textContent = nCells + (nCells>1 ? ' cases' : ' case');
+      item.appendChild(size);
+      el.appendChild(item);
+    });
+  }
+
+  function renderBoard(){
+    const grid = document.getElementById('boardGrid');
+    grid.innerHTML = '';
+
+    const usedEntries = mode==='solo' ? solo.usedEntries
+      : new Set((duel.players[duel.phase==='turn1'?1:2]||{shots:[]}).shots.map(s=>s.entry));
+
+    grid.appendChild(spacerCell(1,1));
+    for(let x=0;x<W;x++) grid.appendChild(labelCell(String(x+1), usedEntries, 1, x+2));
+    grid.appendChild(spacerCell(1, W+2));
+
+    const placements = currentPlacements();
+
+    for(let r=0;r<H;r++){
+      grid.appendChild(labelCell(LEFT_LETTERS[r], usedEntries, r+2, 1));
+      for(let c=0;c<W;c++){
+        grid.appendChild(boardCell(r,c));
+      }
+      grid.appendChild(labelCell(String(11+r), usedEntries, r+2, W+2));
+    }
+
+    grid.appendChild(spacerCell(H+2, 1));
+    for(let x=0;x<W;x++) grid.appendChild(labelCell(BOTTOM_LETTERS[x], usedEntries, H+2, x+2));
+    grid.appendChild(spacerCell(H+2, W+2));
+
+    // Calque unique posé sur la zone intérieure (10x8), qui ne compte que comme UN seul
+    // élément de grille : les gemmes s'y positionnent ensuite en pourcentage. Comme toutes
+    // les cases ci-dessus ont désormais une position explicite elles aussi, aucun conflit
+    // n'est possible avec l'algorithme de placement automatique de la grille.
+    const gemLayer = document.createElement('div');
+    gemLayer.id = 'gemLayer';
+    gemLayer.style.gridRow = '2 / span ' + H;
+    gemLayer.style.gridColumn = '2 / span ' + W;
+    grid.appendChild(gemLayer);
+    placements.forEach(p => appendPlacementShape(gemLayer, p));
+
+    // Aperçu transparent qui suit la souris pendant le placement (masqué par défaut)
+    const preview = document.createElement('div');
+    preview.id = 'placementPreview';
+    preview.className = 'gem-shape placement-preview';
+    gemLayer.appendChild(preview);
+  }
+
+  function spacerCell(row, col){
+    const d = document.createElement('div');
+    d.className = 'label-btn spacer';
+    d.style.gridRow = row;
+    d.style.gridColumn = col;
+    return d;
+  }
+
+  function labelCell(code, usedEntries, row, col){
+    const btn = document.createElement('button');
+    btn.className = 'label-btn' + (usedEntries.has(code) ? ' used' : '');
+    btn.textContent = code;
+    btn.type = 'button';
+    btn.style.gridRow = row;
+    btn.style.gridColumn = col;
+    btn.disabled = (toolMode!=='fire') || isGameLocked();
+    btn.addEventListener('click', ()=>{
+      if(mode==='solo') soloFire(code);
+      else duelFire(code);
+    });
+    return btn;
+  }
+
+  function isGameLocked(){
+    if(mode==='solo') return solo.won;
+    return duel.phase==='setup1' || duel.phase==='setup2' || duel.phase==='won';
+  }
+
+  function boardCell(r,c){
+    const div = document.createElement('div');
+    div.className = 'cell' + (toolMode==='place' || toolMode==='notes' ? ' place-mode' : '');
+    div.dataset.r = r; div.dataset.c = c;
+    div.style.gridRow = r+2;
+    div.style.gridColumn = c+2;
+    const note = currentNotes()[key(r,c)];
+    if(note){
+      const mark = document.createElement('span');
+      mark.className = 'note-mark ' + note;
+      mark.textContent = note==='dot' ? '●' : '✕';
+      div.appendChild(mark);
+    }
+    div.addEventListener('click', ()=>onCellClick(r,c));
+    div.addEventListener('mouseenter', ()=>showPlacementPreview(r,c));
+    div.addEventListener('mouseleave', hidePlacementPreview);
+    return div;
+  }
+
+  // Aperçu transparent de la gemme armée sous la souris, pour bien voir où elle
+  // s'installera (et si l'emplacement est valide) avant de cliquer pour la poser.
+  let hoverR = null, hoverC = null;
+
+  function showPlacementPreview(r,c){
+    hoverR = r; hoverC = c;
+    if(toolMode!=='place' || armedGemId===null) return;
+    const preview = document.getElementById('placementPreview');
+    if(!preview) return;
+    const gem = GEM_SET.find(g=>g.id===armedGemId);
+    const { outline, boundW, boundH, cells } = rotateGem(gem, currentRotation);
+    const absCells = cells.map(s=>({ r:r+s.r, c:c+s.c }));
+    const valid = isPlacementValid(absCells, currentPlacements());
+
+    preview.style.display = 'block';
+    preview.style.left   = (c / W * 100) + '%';
+    preview.style.top    = (r / H * 100) + '%';
+    preview.style.width  = (boundW / W * 100) + '%';
+    preview.style.height = (boundH / H * 100) + '%';
+    preview.style.clipPath = outlineToClipPath(outline, boundW, boundH);
+    preview.style.background = valid
+      ? `linear-gradient(155deg, ${gem.color}, ${shade(gem.color,-35)})`
+      : 'repeating-linear-gradient(45deg, rgba(200,92,74,0.7) 0 6px, rgba(160,60,48,0.7) 6px 12px)';
+    preview.classList.toggle('invalid', !valid);
+  }
+
+  function hidePlacementPreview(){
+    const preview = document.getElementById('placementPreview');
+    if(preview) preview.style.display = 'none';
+  }
+
+  function renderPalette(){
+    const pal = document.getElementById('palette');
+    pal.innerHTML = '';
+    const rotCtrl = document.getElementById('rotationControl');
+    if(toolMode!=='place'){ pal.style.display='none'; rotCtrl.classList.remove('visible'); return; }
+    pal.style.display='flex';
+
+    const placements = currentPlacements();
+    const usedIds = new Set(placements.map(p=>p.gemId));
+
+    GEM_SET.forEach(gem=>{
+      const slot = document.createElement('div');
+      const isUsed = usedIds.has(gem.id);
+      slot.className = 'palette-slot' + (isUsed?' used':'') + (armedGemId===gem.id?' armed':'');
+      slot.appendChild(buildShapeIcon(gem, 0, 12));
+      const lbl = document.createElement('span');
+      lbl.className = 'glabel'; lbl.textContent = gem.name;
+      slot.appendChild(lbl);
+      if(!isUsed) slot.addEventListener('click', ()=>armGem(gem.id));
+      pal.appendChild(slot);
+    });
+
+    if(armedGemId!==null){
+      rotCtrl.classList.add('visible');
+      const preview = document.getElementById('rotationPreview');
+      preview.innerHTML = '';
+      const gem = GEM_SET.find(g=>g.id===armedGemId);
+      preview.appendChild(buildShapeIcon(gem, currentRotation, 16));
+    } else {
+      rotCtrl.classList.remove('visible');
+    }
+  }
+
+  function renderShotLog(){
+    const log = document.getElementById('shotLog');
+    log.innerHTML = '';
+    let shots;
+    if(mode==='solo') shots = solo.shots;
+    else {
+      const current = duel.phase==='turn1' ? 1 : (duel.phase==='turn2' ? 2 : null);
+      shots = current ? duel.players[current].shots : [];
+    }
+    if(!shots || shots.length===0){
+      log.innerHTML = '<li class="empty-log">Aucun rayon envoyé pour l\'instant.</li>';
+      return;
+    }
+    shots.slice().reverse().forEach(s=>{
+      const li = document.createElement('li');
+      const swatch = document.createElement('span');
+      swatch.className = 'swatch' + (s.color? '' : ' none');
+      if(s.color) swatch.style.background = s.color;
+      li.appendChild(swatch);
+      const txt = document.createElement('span');
+      const colorLabel = s.colorName ? ` <span style="color:var(--gold-bright)">${s.colorName}</span>` : '';
+      txt.innerHTML = `<strong>${s.entry}</strong> <span class="arrow">→</span> <strong>${s.exit ?? '?'}</strong>${colorLabel}`;
+      li.appendChild(txt);
+      log.appendChild(li);
+    });
+  }
+
+  function renderStats(){
+    const bar = document.getElementById('statsBar');
+    bar.innerHTML = '';
+    function stat(val,lbl){
+      const d = document.createElement('div'); d.className='stat';
+      d.innerHTML = `<span class="val">${val}</span><span class="lbl">${lbl}</span>`;
+      bar.appendChild(d);
+    }
+    if(mode==='solo'){
+      stat(solo.shots.length, 'Rayons envoyés');
+      stat(solo.guessPlacements.length + '/' + GEM_SET.length, 'Hypothèses placées');
+    } else {
+      const current = duel.phase==='turn1' ? 1 : (duel.phase==='turn2' ? 2 : (duel.winner||'—'));
+      stat('J' + current, 'Manche');
+      stat(duel.players[1].shots.length, 'Tirs J1');
+      stat(duel.players[2].shots.length, 'Tirs J2');
+    }
+  }
+
+  function renderBanners(){
+    const setupBanner = document.getElementById('setupBanner');
+    const turnBanner = document.getElementById('turnBanner');
+    setupBanner.style.display='none';
+    turnBanner.style.display='none';
+
+    if(mode==='duel'){
+      if(duel.phase==='setup1' || duel.phase==='setup2'){
+        const p = duel.pendingSetupPlayer;
+        setupBanner.style.display='block';
+        const n = duel.players[p].placements.length;
+        setupBanner.textContent = `Joueur ${p} — place tes ${GEM_SET.length} gemmes (${n}/${GEM_SET.length}). Personne d'autre ne doit regarder l'écran.`;
+      } else if(duel.phase==='turn1' || duel.phase==='turn2'){
+        const current = duel.phase==='turn1'?1:2;
+        turnBanner.style.display='block';
+        turnBanner.textContent = `Tour du Joueur ${current}`;
+      }
+    }
+  }
+
+  function renderActionButtons(){
+    const pal = document.getElementById('palette');
+    let actionBar = document.getElementById('actionBar');
+    if(!actionBar){
+      actionBar = document.createElement('div');
+      actionBar.id = 'actionBar';
+      actionBar.style.display='flex';
+      actionBar.style.gap='10px';
+      actionBar.style.justifyContent='center';
+      actionBar.style.marginTop='10px';
+      actionBar.style.flexWrap='wrap';
+      pal.insertAdjacentElement('afterend', actionBar);
+    }
+    actionBar.innerHTML='';
+
+    if(toolMode==='notes'){
+      const hint = document.createElement('span');
+      hint.style.fontFamily = "'JetBrains Mono', monospace";
+      hint.style.fontSize = '0.76rem';
+      hint.style.color = 'var(--ink-dim)';
+      hint.style.alignSelf = 'center';
+      hint.innerHTML = 'Clic sur une case : <span style="color:var(--gold-bright)">●</span> intéressant → <span style="color:var(--bad)">✕</span> exclu → vide';
+      actionBar.appendChild(hint);
+      const clearNotesBtn = document.createElement('button');
+      clearNotesBtn.className='btn'; clearNotesBtn.textContent='Effacer mes notes';
+      clearNotesBtn.addEventListener('click', clearNotes);
+      actionBar.appendChild(clearNotesBtn);
+      return;
+    }
+
+    if(toolMode!=='place') return;
+
+    const clearBtn = document.createElement('button');
+    clearBtn.className='btn'; clearBtn.textContent='Effacer mes placements';
+    clearBtn.addEventListener('click', clearPlacements);
+    actionBar.appendChild(clearBtn);
+
+    if(mode==='duel' && (duel.phase==='setup1'||duel.phase==='setup2')){
+      const confirmBtn = document.createElement('button');
+      confirmBtn.className='btn primary'; confirmBtn.textContent='Valider mon placement';
+      confirmBtn.addEventListener('click', duelConfirmSetup);
+      actionBar.appendChild(confirmBtn);
+    } else {
+      const verifyBtn = document.createElement('button');
+      verifyBtn.className='btn primary'; verifyBtn.textContent='Vérifier ma solution';
+      verifyBtn.addEventListener('click', ()=>{
+        if(mode==='solo') soloVerify(); else duelVerify();
+      });
+      actionBar.appendChild(verifyBtn);
+    }
+  }
+
+  function updateToolButtons(){
+    document.getElementById('toolFireBtn').classList.toggle('active-tool', toolMode==='fire');
+    document.getElementById('toolPlaceBtn').classList.toggle('active-tool', toolMode==='place');
+    document.getElementById('toolNotesBtn').classList.toggle('active-tool', toolMode==='notes');
+    const locked = mode==='duel' && (duel.phase==='setup1'||duel.phase==='setup2');
+    document.getElementById('toolFireBtn').disabled = locked;
+  }
+
+  function render(){
+    renderLegend();
+    renderBoard();
+    renderPalette();
+    renderActionButtons();
+    renderShotLog();
+    renderStats();
+    renderBanners();
+    updateToolButtons();
+    document.getElementById('sidePanel').style.display =
+      (mode==='duel' && (duel.phase==='setup1'||duel.phase==='setup2')) ? 'none' : 'block';
+  }
+
+  // ---------- Mémo des couleurs ----------
+
+  function renderMemo(){
+    const bases = document.getElementById('memoBases');
+    bases.innerHTML = '';
+    Object.keys(BASE_COLORS).forEach(colorName=>{
+      const chip = document.createElement('div');
+      chip.className = 'memo-base-chip';
+      const sw = document.createElement('div');
+      sw.className = 'memo-swatch';
+      sw.style.background = BASE_COLORS[colorName];
+      chip.appendChild(sw);
+      const lbl = document.createElement('span');
+      lbl.textContent = colorName;
+      chip.appendChild(lbl);
+      bases.appendChild(chip);
+    });
+
+    const grid = document.getElementById('memoGrid');
+    grid.innerHTML = '';
+    COLOR_CHART.forEach(entry=>{
+      const row = document.createElement('div');
+      row.className = 'memo-row';
+      const parts = entry.seq.map((colorName,i)=>{
+        const plus = i>0 ? '<span class="plus">+</span>' : '';
+        return `${plus}<span class="memo-mini" style="background:${BASE_COLORS[colorName]}"></span>`;
+      }).join('');
+      row.innerHTML = `
+        ${parts}
+        <span class="eq">=</span>
+        <span class="memo-mini" style="background:${entry.hex}"></span>
+        <span style="margin-left:4px;">${entry.name}</span>
+      `;
+      grid.appendChild(row);
+    });
+  }
+
+  // ---------- Contrôles ----------
+
+  document.getElementById('modeSelect').addEventListener('change', newGame);
+  document.getElementById('newGameBtn').addEventListener('click', newGame);
+  document.getElementById('winNewGameBtn').addEventListener('click', newGame);
+  document.getElementById('toolFireBtn').addEventListener('click', ()=>{ toolMode='fire'; render(); });
+  document.getElementById('toolPlaceBtn').addEventListener('click', ()=>{ toolMode='place'; render(); });
+  document.getElementById('toolNotesBtn').addEventListener('click', ()=>{ toolMode='notes'; armedGemId=null; render(); });
+  document.getElementById('rotateBtn').addEventListener('click', ()=>{
+    currentRotation = (currentRotation+1)%4;
+    renderPalette();
+    if(hoverR!==null) showPlacementPreview(hoverR, hoverC);
+  });
+  document.getElementById('memoBtn').addEventListener('click', ()=>{
+    document.getElementById('memoOverlay').classList.remove('hidden');
+  });
+  document.getElementById('memoCloseBtn').addEventListener('click', ()=>{
+    document.getElementById('memoOverlay').classList.add('hidden');
+  });
+  document.getElementById('showTraceToggle').addEventListener('change', (e)=>{
+    showTrace = e.target.checked;
+  });
+
+  renderMemo();
+  newGame();
+})();
+</script>
+
+</body>
+</html>
