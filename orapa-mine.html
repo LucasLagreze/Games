@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Orapa Mine</title>
 <meta name="game-title" content="Orapa Mine">
-<meta name="game-description" content="Un rayon, un point de sortie, une couleur : déduis où se cachent les 5 gemmes. Tracé du rayon activable ou non, mémo des couleurs exact, bloc-notes pour tes hypothèses. Solo ou duel local.">
+<meta name="game-description" content="Un rayon, un point de sortie, une couleur : déduis où se cachent les 5 gemmes. Placement fluide au doigt sur tactile, mémo des couleurs clarifié, journal intelligent, double confirmation avant d'effacer. Solo ou duel local.">
 <meta name="game-emoji" content="💎">
 <meta name="game-tags" content="Déduction,Solo,Duel local">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,7 +25,7 @@
     --card-line:#463b2c;
     --ok:#4caf6d;
     --bad:#c85c4a;
-    --cell: clamp(24px, 6.6vw, 40px);
+    --cell: clamp(28px, 7vw, 40px);
   }
   *{ box-sizing:border-box; }
   html,body{ margin:0; padding:0; }
@@ -87,6 +87,13 @@
   button.btn.primary{ background:var(--gold); color:#241b06; border-color:var(--gold); }
   button.btn.primary:hover{ background:var(--gold-bright); color:#241b06; }
   button.btn.active-tool{ background:var(--gold); color:#241b06; border-color:var(--gold); }
+  button.btn.confirm-danger{
+    background:var(--bad); border-color:var(--bad); color:#2a1512;
+    animation: pulse-danger 1s ease-in-out infinite;
+  }
+  @keyframes pulse-danger{
+    0%,100%{ opacity:1; } 50%{ opacity:0.75; }
+  }
 
   .stats{
     display:flex; gap:20px; justify-content:center; flex-wrap:wrap;
@@ -139,6 +146,7 @@
     display:flex; align-items:center; justify-content:center;
     cursor:pointer;
     overflow:hidden;
+    touch-action: none;
   }
   .cell.place-mode:hover{ box-shadow: inset 0 0 0 2px var(--gold-bright); }
   .cell.ray-spark{
@@ -197,8 +205,10 @@
   }
   .palette-slot{
     display:flex; flex-direction:column; align-items:center; gap:4px;
-    padding:6px; border-radius:6px; border:1.5px solid transparent; cursor:pointer;
+    padding:9px 10px; border-radius:6px; border:1.5px solid transparent; cursor:pointer;
     background:var(--card);
+    min-width:44px; min-height:44px;
+    justify-content:center;
   }
   .palette-slot.armed{ border-color:var(--gold-bright); box-shadow:0 0 10px rgba(230,196,103,0.4); }
   .palette-slot.used{ opacity:0.25; cursor:not-allowed; }
@@ -267,6 +277,9 @@
   .memo-section-title{
     font-family:'JetBrains Mono', monospace; font-size:0.68rem; text-transform:uppercase;
     letter-spacing:0.1em; color:var(--gold); margin:18px 0 8px;
+  }
+  .memo-hint{
+    text-transform:none; letter-spacing:0; color:var(--ink-dim); font-style:italic;
   }
   .memo-bases{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
   .memo-base-chip{ display:flex; flex-direction:column; align-items:center; gap:4px; }
@@ -395,15 +408,21 @@
 <div class="memo-overlay hidden" id="memoOverlay">
   <div class="memo-card">
     <h2>Mémo des couleurs</h2>
-    <p>Chaque gemme touchée teinte le rayon. La couleur finale dépend de la <strong>combinaison exacte et de l'ordre</strong> des gemmes traversées — voici toutes les combinaisons répertoriées.</p>
+    <p>Chaque gemme touchée teinte le rayon. La couleur finale dépend uniquement de la <strong>composition</strong> des gemmes traversées — peu importe l'ordre dans lequel elles sont touchées. Voici toutes les combinaisons répertoriées.</p>
 
     <div class="memo-section-title">Les 4 couleurs de base</div>
     <div class="memo-bases" id="memoBases"></div>
 
     <div class="memo-section-title">Mélanges à deux gemmes</div>
-    <div class="memo-grid" id="memoGrid"></div>
+    <div class="memo-grid" id="memoGrid2"></div>
 
-    <p style="margin-top:16px; font-size:0.78rem;">Une trajectoire qui touche deux fois la même couleur (les deux triangles blancs, par exemple) ne figure pas ci-dessus : sa couleur reste calculée, et le journal des rayons affiche alors la liste explicite des couleurs traversées.</p>
+    <div class="memo-section-title">Mélanges à trois gemmes</div>
+    <div class="memo-grid" id="memoGrid3"></div>
+
+    <div class="memo-section-title">Mélange à quatre gemmes</div>
+    <div class="memo-grid" id="memoGrid4"></div>
+
+    <p style="margin-top:16px; font-size:0.78rem;">Sur une trajectoire plus longue, le journal affiche la plus grande couleur créée reconnue, puis la suite (une autre couleur créée, ou les couleurs simples restantes). Exemple : Rouge, Bleu, Blanc, Bleu, Rouge s'affiche « Violet clair-Violet ».</p>
 
     <div class="memo-close-bottom"><button class="btn primary" id="memoCloseBtn">Fermer</button></div>
   </div>
@@ -424,7 +443,7 @@
 
   const BASE_COLORS = {
     Rouge: '#d9503a',
-    Or:    '#e8b23e',
+    Jaune: '#e8b23e',
     Bleu:  '#3d7fe0',
     Blanc: '#eef1f3',
   };
@@ -440,7 +459,7 @@
     { id:0, name:'Parallélogramme rouge', colorName:'Rouge', color: BASE_COLORS.Rouge,
       outline:[ {dr:0,dc:1}, {dr:0,dc:3}, {dr:1,dc:2}, {dr:1,dc:0} ] },
 
-    { id:1, name:'Triangle or', colorName:'Or', color: BASE_COLORS.Or,
+    { id:1, name:'Triangle jaune', colorName:'Jaune', color: BASE_COLORS.Jaune,
       outline:[ {dr:0,dc:0}, {dr:0,dc:2}, {dr:2,dc:0} ] },
 
     { id:2, name:'Losange bleu', colorName:'Bleu', color: BASE_COLORS.Bleu,
@@ -456,21 +475,46 @@
   // Tableau exact du mémo photographié : l'ordre dans lequel les gemmes sont touchées compte
   // (ex : Or→Gris→Bleu donne Noir, alors que Or→Bleu→Gris donne Vert clair).
   const COLOR_CHART = [
-    { seq:['Rouge','Or'],                name:'Orange',        hex:'#e08a3c' },
-    { seq:['Rouge','Bleu'],              name:'Violet',        hex:'#9b5cd6' },
-    { seq:['Or','Bleu'],                 name:'Vert',          hex:'#4caf6d' },
-    { seq:['Rouge','Or','Blanc'],        name:'Orange clair',  hex:'#f2b97a' },
-    { seq:['Rouge','Bleu','Blanc'],      name:'Violet clair',  hex:'#c9a8e8' },
-    { seq:['Or','Bleu','Blanc'],         name:'Vert clair',    hex:'#a8d8b0' },
-    { seq:['Rouge','Blanc'],             name:'Rose',          hex:'#e8a3ad' },
-    { seq:['Or','Blanc'],                name:'Citron',        hex:'#e8d878' },
-    { seq:['Bleu','Blanc'],              name:'Bleu ciel',     hex:'#8fc9ea' },
-    { seq:['Or','Blanc','Bleu'],         name:'Noir',          hex:'#2a2a2e' },
-    { seq:['Rouge','Or','Bleu','Blanc'], name:'Gris',          hex:'#9a9a9e' },
+    { seq:['Rouge','Jaune'],                name:'Orange',        hex:'#e08a3c' },
+    { seq:['Rouge','Bleu'],                 name:'Violet',        hex:'#9b5cd6' },
+    { seq:['Jaune','Bleu'],                 name:'Vert',          hex:'#4caf6d' },
+    { seq:['Rouge','Jaune','Blanc'],        name:'Orange clair',  hex:'#f2b97a' },
+    { seq:['Rouge','Bleu','Blanc'],         name:'Violet clair',  hex:'#c9a8e8' },
+    { seq:['Jaune','Bleu','Blanc'],         name:'Vert clair',    hex:'#a8d8b0' },
+    { seq:['Rouge','Blanc'],                name:'Rose',          hex:'#e8a3ad' },
+    { seq:['Jaune','Blanc'],                name:'Citron',        hex:'#e8d878' },
+    { seq:['Bleu','Blanc'],                 name:'Bleu ciel',     hex:'#8fc9ea' },
+    { seq:['Rouge','Jaune','Bleu'],         name:'Noir',          hex:'#2a2a2e' },
+    { seq:['Rouge','Jaune','Bleu','Blanc'], name:'Gris',          hex:'#9a9a9e' },
   ];
 
-  function arraysEqual(a,b){
-    return a.length===b.length && a.every((v,i)=>v===b[i]);
+  // L'ordre dans lequel les gemmes sont touchées n'a aucune importance : seule leur
+  // composition (l'ensemble des couleurs traversées) détermine le résultat.
+  function sameSet(a,b){
+    if(a.length!==b.length) return false;
+    const sa=[...a].sort(), sb=[...b].sort();
+    return sa.every((v,i)=>v===sb[i]);
+  }
+
+  // Découpe une trajectoire en blocs : à chaque étape, prend le plus grand bloc du mémo
+  // qui correspond (peu importe l'ordre à l'intérieur du bloc), sinon avance d'une seule
+  // couleur simple, et recommence sur le reste.
+  function decomposeSequence(hitSequence){
+    const segments = [];
+    let i = 0;
+    while(i < hitSequence.length){
+      let matched = false;
+      for(let len = Math.min(4, hitSequence.length-i); len>=2; len--){
+        const sub = hitSequence.slice(i, i+len);
+        const entry = COLOR_CHART.find(e=>e.seq.length===len && sameSet(e.seq, sub));
+        if(entry){ segments.push(entry); i+=len; matched=true; break; }
+      }
+      if(!matched){
+        segments.push({ name: hitSequence[i], hex: BASE_COLORS[hitSequence[i]] });
+        i+=1;
+      }
+    }
+    return segments;
   }
 
   function resolveColor(hitSequence){
@@ -478,13 +522,14 @@
     if(hitSequence.length===1){
       return { hex: BASE_COLORS[hitSequence[0]], name: hitSequence[0] };
     }
-    const match = COLOR_CHART.find(entry=>arraysEqual(entry.seq, hitSequence));
-    if(match) return { hex: match.hex, name: match.name };
-    // combinaison absente du mémo (ex : deux gemmes blanches touchées) : nom explicite
-    // qui énumère les couleurs traversées, plutôt qu'une étiquette vague.
+    const fullMatch = COLOR_CHART.find(entry=>entry.seq.length===hitSequence.length && sameSet(entry.seq, hitSequence));
+    if(fullMatch) return { hex: fullMatch.hex, name: fullMatch.name };
+    // pas de correspondance exacte sur toute la trajectoire : on affiche la plus grande
+    // couleur créée possible, puis la suite (autre couleur créée ou couleurs simples).
+    const segments = decomposeSequence(hitSequence);
     let hex = null;
     hitSequence.forEach(colorName=>{ hex = mixColor(hex, BASE_COLORS[colorName]); });
-    return { hex, name: hitSequence.join(' + ') };
+    return { hex, name: segments.map(s=>s.name).join('-') };
   }
 
   function rot1(pt){ return { dr: pt.dc, dc: -pt.dr }; }
@@ -776,6 +821,8 @@
     mode = document.getElementById('modeSelect').value;
     toolMode = 'fire';
     armedGemId = null; currentRotation = 0;
+    clearArmed = false;
+    if(clearArmedTimeout) clearTimeout(clearArmedTimeout);
     document.getElementById('winOverlay').classList.add('hidden');
     if(mode==='solo') startSolo();
     else startDuelSetup();
@@ -1053,12 +1100,29 @@
     render();
   }
 
-  function clearPlacements(){
-    const placements = currentPlacements();
-    placements.length = 0;
-    armedGemId = null;
-    document.getElementById('verifyResult').innerHTML = '';
-    render();
+  let clearArmed = false;
+  let clearArmedTimeout = null;
+
+  // Efface les placements en deux temps : un premier clic arme la confirmation (le bouton
+  // change d'apparence quelques secondes), un second clic dans ce délai exécute réellement
+  // l'effacement — pour éviter de perdre toutes ses hypothèses par un clic malencontreux.
+  function requestClearPlacements(){
+    if(clearArmed){
+      clearTimeout(clearArmedTimeout);
+      clearArmed = false;
+      const placements = currentPlacements();
+      placements.length = 0;
+      armedGemId = null;
+      document.getElementById('verifyResult').innerHTML = '';
+      render();
+      return;
+    }
+    clearArmed = true;
+    renderActionButtons();
+    clearArmedTimeout = setTimeout(()=>{
+      clearArmed = false;
+      renderActionButtons();
+    }, 3500);
   }
 
   // ---------- Animation des rayons ----------
@@ -1292,6 +1356,62 @@
     if(preview) preview.style.display = 'none';
   }
 
+  // ---------- Support tactile : glisser pour prévisualiser, relâcher pour poser ----------
+  // Sur mobile/tablette il n'existe pas de "survol" : on simule le même geste que la souris
+  // en suivant le doigt (aperçu en direct pendant le glissement) et en posant la gemme au
+  // relâchement, pour un placement aussi fluide qu'au clic sur ordinateur.
+
+  function cellFromPoint(x,y){
+    const el = document.elementFromPoint(x,y);
+    const cellEl = el && el.closest ? el.closest('.cell') : null;
+    if(!cellEl) return null;
+    return { r: parseInt(cellEl.dataset.r,10), c: parseInt(cellEl.dataset.c,10) };
+  }
+
+  function setupTouchPlacement(){
+    const grid = document.getElementById('boardGrid');
+    let activeTouch = false;
+
+    grid.addEventListener('touchstart', (e)=>{
+      if(toolMode==='fire') return; // les tirs passent par les boutons de bord, pas le glissé
+      activeTouch = true;
+      const t = e.touches[0];
+      const cell = cellFromPoint(t.clientX, t.clientY);
+      if(cell){
+        e.preventDefault();
+        if(toolMode==='place') showPlacementPreview(cell.r, cell.c);
+      }
+    }, { passive:false });
+
+    grid.addEventListener('touchmove', (e)=>{
+      if(!activeTouch || toolMode==='fire') return;
+      const t = e.touches[0];
+      const cell = cellFromPoint(t.clientX, t.clientY);
+      if(cell){
+        e.preventDefault();
+        if(toolMode==='place') showPlacementPreview(cell.r, cell.c);
+      }
+    }, { passive:false });
+
+    grid.addEventListener('touchend', (e)=>{
+      if(!activeTouch) return;
+      activeTouch = false;
+      if(toolMode==='fire') return;
+      const t = e.changedTouches[0];
+      const cell = cellFromPoint(t.clientX, t.clientY);
+      if(cell){
+        e.preventDefault();
+        onCellClick(cell.r, cell.c);
+      }
+      if(toolMode==='place') hidePlacementPreview();
+    }, { passive:false });
+
+    grid.addEventListener('touchcancel', ()=>{
+      activeTouch = false;
+      hidePlacementPreview();
+    });
+  }
+
   function renderPalette(){
     const pal = document.getElementById('palette');
     pal.innerHTML = '';
@@ -1424,8 +1544,9 @@
     if(toolMode!=='place') return;
 
     const clearBtn = document.createElement('button');
-    clearBtn.className='btn'; clearBtn.textContent='Effacer mes placements';
-    clearBtn.addEventListener('click', clearPlacements);
+    clearBtn.className = 'btn' + (clearArmed ? ' confirm-danger' : '');
+    clearBtn.textContent = clearArmed ? '⚠ Confirmer l\'effacement ?' : 'Effacer mes placements';
+    clearBtn.addEventListener('click', requestClearPlacements);
     actionBar.appendChild(clearBtn);
 
     if(mode==='duel' && (duel.phase==='setup1'||duel.phase==='setup2')){
@@ -1482,23 +1603,28 @@
       bases.appendChild(chip);
     });
 
-    const grid = document.getElementById('memoGrid');
-    grid.innerHTML = '';
-    COLOR_CHART.forEach(entry=>{
-      const row = document.createElement('div');
-      row.className = 'memo-row';
-      const parts = entry.seq.map((colorName,i)=>{
-        const plus = i>0 ? '<span class="plus">+</span>' : '';
-        return `${plus}<span class="memo-mini" style="background:${BASE_COLORS[colorName]}"></span>`;
-      }).join('');
-      row.innerHTML = `
-        ${parts}
-        <span class="eq">=</span>
-        <span class="memo-mini" style="background:${entry.hex}"></span>
-        <span style="margin-left:4px;">${entry.name}</span>
-      `;
-      grid.appendChild(row);
-    });
+    function buildGrid(gridId, entries, separator){
+      const grid = document.getElementById(gridId);
+      grid.innerHTML = '';
+      entries.forEach(entry=>{
+        const row = document.createElement('div');
+        row.className = 'memo-row';
+        const parts = entry.seq.map((colorName,i)=>{
+          const sep = i>0 ? `<span class="plus">${separator}</span>` : '';
+          return `${sep}<span class="memo-mini" style="background:${BASE_COLORS[colorName]}"></span>`;
+        }).join('');
+        row.innerHTML = `
+          ${parts}
+          <span class="eq">=</span>
+          <span class="memo-mini" style="background:${entry.hex}"></span>
+          <span style="margin-left:4px;">${entry.name}</span>
+        `;
+        grid.appendChild(row);
+      });
+    }
+    buildGrid('memoGrid2', COLOR_CHART.filter(e=>e.seq.length===2), '+');
+    buildGrid('memoGrid3', COLOR_CHART.filter(e=>e.seq.length===3), '+');
+    buildGrid('memoGrid4', COLOR_CHART.filter(e=>e.seq.length===4), '+');
   }
 
   // ---------- Contrôles ----------
@@ -1525,6 +1651,7 @@
   });
 
   renderMemo();
+  setupTouchPlacement();
   newGame();
 })();
 </script>
