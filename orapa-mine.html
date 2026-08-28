@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Orapa Mine</title>
 <meta name="game-title" content="Orapa Mine">
-<meta name="game-description" content="Un rayon, un point de sortie, une couleur : déduis où se cachent les 5 gemmes. Placement fluide au doigt sur tactile, mémo des couleurs clarifié, journal intelligent, double confirmation avant d'effacer. Solo ou duel local.">
+<meta name="game-description" content="Un rayon, un point de sortie, une couleur : déduis où se cachent les 5 gemmes. Solo, duel local, ou duel à distance sur deux téléphones (connexion directe, sans serveur). Mémo des couleurs clarifié, journal intelligent, bloc-notes.">
 <meta name="game-emoji" content="💎">
 <meta name="game-tags" content="Déduction,Solo,Duel local">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -298,6 +298,35 @@
   .memo-row .eq{ color:var(--ink-dim); margin-left:auto; margin-right:2px; }
   .memo-close-bottom{ display:flex; justify-content:center; margin-top:20px; }
 
+  .remote-panel{
+    width:min(520px, 92vw);
+    background:var(--card);
+    border:1.5px solid var(--card-line);
+    border-radius:8px;
+    padding:20px 22px 24px;
+    margin-bottom:18px;
+  }
+  .remote-panel.hidden{ display:none; }
+  .remote-view.hidden{ display:none; }
+  .remote-lead{ font-size:0.9rem; color:var(--ink); margin:4px 0 12px; }
+  .remote-note{ font-size:0.76rem; color:var(--ink-dim); font-style:italic; margin-top:10px; }
+  .remote-role-buttons{ display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+  .remote-code{
+    width:100%; min-height:90px; resize:vertical;
+    font-family:'JetBrains Mono', monospace; font-size:0.72rem;
+    background:var(--rock-black); color:var(--ink);
+    border:1.5px solid var(--card-line); border-radius:5px;
+    padding:10px; margin-bottom:10px;
+  }
+  .remote-btn-row{ display:flex; gap:10px; flex-wrap:wrap; }
+  .remote-status{ font-size:0.8rem; color:var(--gold-bright); margin-top:10px; min-height:1.2em; }
+  .remote-turn-indicator{
+    text-align:center; font-family:'Cormorant Garamond', serif; font-weight:700;
+    font-size:1.2rem; margin-bottom:10px;
+  }
+  .remote-turn-indicator.mine{ color:var(--gold-bright); }
+  .remote-turn-indicator.theirs{ color:var(--ink-dim); }
+
   .setup-banner{
     text-align:center; font-family:'JetBrains Mono', monospace; font-size:0.82rem;
     color:var(--gold-bright); margin-bottom:10px;
@@ -331,6 +360,7 @@
     <select id="modeSelect">
       <option value="solo">Solo</option>
       <option value="duel">Duel local (2 joueurs)</option>
+      <option value="remote">Duel à distance (2 téléphones)</option>
     </select>
   </div>
   <div class="field">
@@ -365,6 +395,56 @@
 <div class="stats" id="statsBar"></div>
 
 <div class="legend" id="legend"></div>
+
+<div id="remotePanel" class="remote-panel hidden">
+  <div id="remoteRoleChoice" class="remote-view">
+    <p class="remote-lead">Deux téléphones, une connexion directe. L'un héberge, l'autre rejoint.</p>
+    <div class="remote-role-buttons">
+      <button class="btn primary" id="remoteHostBtn">🖥 Héberger la partie</button>
+      <button class="btn primary" id="remoteJoinBtn">📱 Rejoindre une partie</button>
+    </div>
+    <p class="remote-note">Fonctionne mieux sur le même Wi-Fi. Sur deux réseaux mobiles différents, la connexion peut parfois échouer selon les opérateurs.</p>
+  </div>
+
+  <div id="remoteHostStep1" class="remote-view hidden">
+    <p class="remote-lead">Étape 1 — génère ton code d'invitation.</p>
+    <button class="btn primary" id="remoteGenerateOfferBtn">Générer le code</button>
+  </div>
+
+  <div id="remoteHostStep2" class="remote-view hidden">
+    <p class="remote-lead">Étape 2 — envoie ce code à ton adversaire (SMS, WhatsApp…), il te répondra avec son propre code.</p>
+    <textarea id="hostOfferCode" class="remote-code" readonly></textarea>
+    <div class="remote-btn-row">
+      <button class="btn" id="hostCopyOfferBtn">📋 Copier le code</button>
+      <button class="btn" id="hostShareOfferBtn">📤 Partager</button>
+    </div>
+    <p class="remote-lead" style="margin-top:18px;">Étape 3 — colle ici le code de réponse qu'il t'envoie.</p>
+    <textarea id="hostAnswerInput" class="remote-code" placeholder="Colle ici le code de ton adversaire…"></textarea>
+    <button class="btn primary" id="hostFinalizeBtn">Finaliser la connexion</button>
+    <p class="remote-status" id="hostStatus"></p>
+  </div>
+
+  <div id="remoteGuestStep1" class="remote-view hidden">
+    <p class="remote-lead">Colle ici le code reçu de ton adversaire.</p>
+    <textarea id="guestOfferInput" class="remote-code" placeholder="Colle ici le code de l'hôte…"></textarea>
+    <button class="btn primary" id="guestJoinBtn">Se connecter</button>
+    <p class="remote-status" id="guestStatus"></p>
+  </div>
+
+  <div id="remoteGuestStep2" class="remote-view hidden">
+    <p class="remote-lead">Renvoie ce code à l'hôte pour terminer la connexion.</p>
+    <textarea id="guestAnswerCode" class="remote-code" readonly></textarea>
+    <div class="remote-btn-row">
+      <button class="btn" id="guestCopyAnswerBtn">📋 Copier le code</button>
+      <button class="btn" id="guestShareAnswerBtn">📤 Partager</button>
+    </div>
+    <p class="remote-status" id="guestStatus2">En attente que l'hôte termine la connexion…</p>
+  </div>
+
+  <div id="remoteWaitingReady" class="remote-view hidden">
+    <p class="remote-lead">✅ Connecté ! Place tes 5 gemmes ci-dessous, puis valide.</p>
+  </div>
+</div>
 
 <div id="setupBanner" class="setup-banner" style="display:none;"></div>
 <div id="turnBanner" class="turn-banner" style="display:none;"></div>
@@ -816,15 +896,19 @@
 
   let solo = null;  // { hidden:{placements,edges}, shots:[], guessPlacements:[], usedEntries:Set, won:false }
   let duel = null;
+  let remote = null; // { role, pc, channel, phase, myPlacements, guessPlacements, notes, shots, verifyAttempts, myReady, opponentReady, myTurn, winner }
 
   function newGame(){
-    mode = document.getElementById('modeSelect').value;
+    const newMode = document.getElementById('modeSelect').value;
+    if(mode==='remote' && newMode!=='remote') closeRemoteConnection();
+    mode = newMode;
     toolMode = 'fire';
     armedGemId = null; currentRotation = 0;
     clearArmed = false;
     if(clearArmedTimeout) clearTimeout(clearArmedTimeout);
     document.getElementById('winOverlay').classList.add('hidden');
     if(mode==='solo') startSolo();
+    else if(mode==='remote') startRemoteSetup();
     else startDuelSetup();
   }
 
@@ -947,6 +1031,219 @@
     });
   }
 
+  // ---------- Mode Distant (2 téléphones, connexion WebRTC directe) ----------
+  //
+  // Aucun serveur : chaque téléphone héberge son propre plateau secret en local et
+  // n'échange, via une connexion pair-à-pair (RTCDataChannel), que les demandes de tir
+  // et de vérification ainsi que leurs résultats — jamais le plateau lui-même. C'est
+  // l'appareil PROPRIÉTAIRE du plateau qui calcule chaque résultat, exactement comme
+  // en duel local où chacun garde son plateau caché de l'autre.
+  //
+  // La connexion se fait par échange manuel d'un code (SDP) entre les deux joueurs,
+  // via n'importe quel moyen (SMS, WhatsApp...), en utilisant un serveur STUN public
+  // pour la traversée NAT. Cela fonctionne bien sur un même réseau Wi-Fi ; sur deux
+  // réseaux mobiles différents, la connexion directe peut échouer selon les opérateurs
+  // (il n'existe pas de serveur de relais de secours ici).
+
+  const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }];
+
+  function initRemoteState(){
+    remote = {
+      role: null, pc: null, channel: null,
+      connectionState: 'idle',      // idle | connecting | connected | closed
+      phase: 'connect',             // connect | setup | playing | gameover
+      myPlacements: [], guessPlacements: [], notes: {}, shots: [],
+      verifyAttempts: 0,
+      myReady: false, opponentReady: false,
+      myTurn: false, winner: null,
+    };
+  }
+
+  function closeRemoteConnection(){
+    if(remote && remote.channel){ try{ remote.channel.close(); }catch(e){} }
+    if(remote && remote.pc){ try{ remote.pc.close(); }catch(e){} }
+  }
+
+  function startRemoteSetup(){
+    closeRemoteConnection();
+    initRemoteState();
+    solo = null; duel = null;
+    document.getElementById('remotePanel').classList.remove('hidden');
+    document.getElementById('setupBanner').style.display='none';
+    document.getElementById('turnBanner').style.display='none';
+    showRemoteView('remoteRoleChoice');
+    render();
+  }
+
+  function showRemoteView(id){
+    document.querySelectorAll('.remote-view').forEach(el=>el.classList.add('hidden'));
+    const el = document.getElementById(id);
+    if(el) el.classList.remove('hidden');
+  }
+
+  function encodeSDP(desc){ return btoa(JSON.stringify(desc)); }
+  function decodeSDP(str){ return JSON.parse(atob(str)); }
+
+  function waitIceComplete(pc){
+    return new Promise(resolve=>{
+      if(pc.iceGatheringState==='complete'){ resolve(); return; }
+      function check(){
+        if(pc.iceGatheringState==='complete'){
+          pc.removeEventListener('icegatheringstatechange', check);
+          resolve();
+        }
+      }
+      pc.addEventListener('icegatheringstatechange', check);
+    });
+  }
+
+  function setupChannel(channel){
+    remote.channel = channel;
+    channel.onopen = ()=>{
+      remote.connectionState = 'connected';
+      remote.phase = 'setup';
+      toolMode = 'place';
+      showRemoteView('remoteWaitingReady');
+      render();
+    };
+    channel.onclose = ()=>{
+      remote.connectionState = 'closed';
+      document.getElementById('turnBanner').style.display='block';
+      document.getElementById('turnBanner').textContent = '⚠ Connexion perdue avec l\'adversaire.';
+    };
+    channel.onmessage = (e)=>{
+      handleRemoteMessage(JSON.parse(e.data));
+    };
+  }
+
+  function sendRemote(msg){
+    if(remote.channel && remote.channel.readyState==='open'){
+      remote.channel.send(JSON.stringify(msg));
+    }
+  }
+
+  async function hostCreateOffer(){
+    remote.role = 'host';
+    document.getElementById('hostStatus').textContent = 'Génération du code…';
+    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    remote.pc = pc;
+    const channel = pc.createDataChannel('orapa');
+    setupChannel(channel);
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await waitIceComplete(pc);
+    document.getElementById('hostOfferCode').value = encodeSDP(pc.localDescription);
+    document.getElementById('hostStatus').textContent = '';
+    showRemoteView('remoteHostStep2');
+  }
+
+  async function hostFinalizeConnection(){
+    try{
+      const code = document.getElementById('hostAnswerInput').value.trim();
+      const answer = decodeSDP(code);
+      document.getElementById('hostStatus').textContent = 'Connexion en cours…';
+      await remote.pc.setRemoteDescription(answer);
+    } catch(err){
+      document.getElementById('hostStatus').textContent = '⚠ Code invalide ou incomplet. Vérifie qu\'il a bien été copié en entier.';
+    }
+  }
+
+  async function guestJoin(){
+    try{
+      remote.role = 'guest';
+      const code = document.getElementById('guestOfferInput').value.trim();
+      const offer = decodeSDP(code);
+      document.getElementById('guestStatus').textContent = 'Connexion en cours…';
+      const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+      remote.pc = pc;
+      pc.ondatachannel = (e)=> setupChannel(e.channel);
+      await pc.setRemoteDescription(offer);
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      await waitIceComplete(pc);
+      document.getElementById('guestAnswerCode').value = encodeSDP(pc.localDescription);
+      document.getElementById('guestStatus').textContent = '';
+      showRemoteView('remoteGuestStep2');
+    } catch(err){
+      document.getElementById('guestStatus').textContent = '⚠ Code invalide ou incomplet. Vérifie qu\'il a bien été copié en entier.';
+    }
+  }
+
+  function checkBothReady(){
+    if(remote.myReady && remote.opponentReady && remote.phase==='setup'){
+      remote.phase = 'playing';
+      remote.myTurn = (remote.role==='host');
+      toolMode = 'fire';
+      render();
+    }
+  }
+
+  function remoteConfirmSetup(){
+    if(remote.myPlacements.length !== GEM_SET.length){
+      alert(`Place tes ${GEM_SET.length} gemmes avant de valider.`);
+      return;
+    }
+    remote.myReady = true;
+    sendRemote({ type:'ready' });
+    render();
+    checkBothReady();
+  }
+
+  function remoteFire(entryCode){
+    if(!remote.myTurn || remote.phase!=='playing') return;
+    remote.myTurn = false;
+    sendRemote({ type:'fire', entry: entryCode });
+    render();
+  }
+
+  function remoteVerify(){
+    if(!remote.myTurn || remote.phase!=='playing') return;
+    remote.myTurn = false;
+    sendRemote({ type:'verify', guess: remote.guessPlacements });
+    render();
+  }
+
+  function handleRemoteMessage(msg){
+    if(msg.type==='ready'){
+      remote.opponentReady = true;
+      checkBothReady();
+
+    } else if(msg.type==='fire'){
+      // je possède ce plateau : je calcule le résultat localement et le renvoie
+      const res = simulateRay(buildEdges(remote.myPlacements), msg.entry);
+      sendRemote({ type:'fireResult', entry: msg.entry, exit: res.exit, color: res.color, colorName: res.colorName, points: res.points });
+      remote.myTurn = true;
+      render();
+
+    } else if(msg.type==='fireResult'){
+      remote.shots.push({ entry: msg.entry, exit: msg.exit, color: msg.color, colorName: msg.colorName });
+      animatePath(pointsToCellPath(msg.points), msg.color, ()=>{ render(); });
+
+    } else if(msg.type==='verify'){
+      const { correct, perGem } = scorePlacements(remote.myPlacements, msg.guess);
+      const win = correct===GEM_SET.length;
+      sendRemote({ type:'verifyResult', correct, win });
+      if(win){
+        remote.phase = 'gameover'; remote.winner = 'opponent';
+        showWin('La mine est décodée…', `Ton adversaire a percé le secret de ta mine.`);
+      } else {
+        remote.myTurn = true;
+      }
+      render();
+
+    } else if(msg.type==='verifyResult'){
+      remote.verifyAttempts++;
+      document.getElementById('verifyResult').innerHTML =
+        `<span>${msg.correct} / ${GEM_SET.length} gemmes correctement placées</span>
+         <span style="opacity:0.65; margin-left:10px;">(tentative n° ${remote.verifyAttempts})</span>`;
+      if(msg.win){
+        remote.phase = 'gameover'; remote.winner = 'me';
+        showWin('Tu as gagné !', `Tu as décodé la mine adverse en ${remote.shots.length} rayon(s) et ${remote.verifyAttempts} tentative(s).`);
+      }
+      render();
+    }
+  }
+
   // ---------- Vérification (par ensembles de cases, indépendant de la rotation choisie) ----------
 
   // Les deux grands triangles blancs sont visuellement identiques (même couleur, même rayon
@@ -1036,6 +1333,7 @@
 
   function currentPlacements(){
     if(mode==='solo') return solo.guessPlacements;
+    if(mode==='remote') return remote.phase==='setup' ? remote.myPlacements : remote.guessPlacements;
     if(duel.phase==='setup1' || duel.phase==='setup2') return duel.players[duel.pendingSetupPlayer].placements;
     const current = duel.phase==='turn1' ? 1 : 2;
     return duel.players[current].guessPlacements;
@@ -1045,6 +1343,7 @@
   // en train de sonder), mais reste indépendant des hypothèses de gemmes posées.
   function currentNotes(){
     if(mode==='solo') return solo.notes;
+    if(mode==='remote') return remote.notes;
     if(duel.phase==='setup1' || duel.phase==='setup2') return duel.players[duel.pendingSetupPlayer].notes;
     const current = duel.phase==='turn1' ? 1 : 2;
     return duel.players[current].notes;
@@ -1247,6 +1546,7 @@
     grid.innerHTML = '';
 
     const usedEntries = mode==='solo' ? solo.usedEntries
+      : mode==='remote' ? new Set(remote.shots.map(s=>s.entry))
       : new Set((duel.players[duel.phase==='turn1'?1:2]||{shots:[]}).shots.map(s=>s.entry));
 
     grid.appendChild(spacerCell(1,1));
@@ -1300,9 +1600,10 @@
     btn.type = 'button';
     btn.style.gridRow = row;
     btn.style.gridColumn = col;
-    btn.disabled = (toolMode!=='fire') || isGameLocked();
+    btn.disabled = (toolMode!=='fire') || isGameLocked() || (mode==='remote' && !remote.myTurn);
     btn.addEventListener('click', ()=>{
       if(mode==='solo') soloFire(code);
+      else if(mode==='remote') remoteFire(code);
       else duelFire(code);
     });
     return btn;
@@ -1310,6 +1611,7 @@
 
   function isGameLocked(){
     if(mode==='solo') return solo.won;
+    if(mode==='remote') return remote.phase!=='playing';
     return duel.phase==='setup1' || duel.phase==='setup2' || duel.phase==='won';
   }
 
@@ -1457,6 +1759,7 @@
     log.innerHTML = '';
     let shots;
     if(mode==='solo') shots = solo.shots;
+    else if(mode==='remote') shots = remote.shots;
     else {
       const current = duel.phase==='turn1' ? 1 : (duel.phase==='turn2' ? 2 : null);
       shots = current ? duel.players[current].shots : [];
@@ -1491,6 +1794,12 @@
       stat(solo.shots.length, 'Rayons envoyés');
       stat(solo.guessPlacements.length + '/' + GEM_SET.length, 'Hypothèses placées');
       stat(solo.verifyAttempts, 'Tentatives de solution');
+    } else if(mode==='remote'){
+      if(remote.phase==='playing' || remote.phase==='gameover'){
+        stat(remote.shots.length, 'Rayons envoyés');
+        stat(remote.guessPlacements.length + '/' + GEM_SET.length, 'Hypothèses placées');
+        stat(remote.verifyAttempts, 'Tentatives de solution');
+      }
     } else {
       const current = duel.phase==='turn1' ? 1 : (duel.phase==='turn2' ? 2 : (duel.winner||'—'));
       stat('J' + current, 'Manche');
@@ -1506,6 +1815,7 @@
     const turnBanner = document.getElementById('turnBanner');
     setupBanner.style.display='none';
     turnBanner.style.display='none';
+    turnBanner.className = 'turn-banner';
 
     if(mode==='duel'){
       if(duel.phase==='setup1' || duel.phase==='setup2'){
@@ -1517,6 +1827,20 @@
         const current = duel.phase==='turn1'?1:2;
         turnBanner.style.display='block';
         turnBanner.textContent = `Tour du Joueur ${current}`;
+      }
+    } else if(mode==='remote'){
+      if(remote.phase==='setup'){
+        setupBanner.style.display='block';
+        const n = remote.myPlacements.length;
+        if(remote.myReady){
+          setupBanner.textContent = `Placement validé (${n}/${GEM_SET.length}). En attente que l'adversaire termine…`;
+        } else {
+          setupBanner.textContent = `Place tes ${GEM_SET.length} gemmes (${n}/${GEM_SET.length}), puis valide.`;
+        }
+      } else if(remote.phase==='playing'){
+        turnBanner.style.display='block';
+        turnBanner.className = 'turn-banner remote-turn-indicator ' + (remote.myTurn ? 'mine' : 'theirs');
+        turnBanner.textContent = remote.myTurn ? '✨ À toi de jouer' : '⏳ Tour de l\'adversaire…';
       }
     }
   }
@@ -1559,16 +1883,22 @@
     clearBtn.addEventListener('click', requestClearPlacements);
     actionBar.appendChild(clearBtn);
 
-    if(mode==='duel' && (duel.phase==='setup1'||duel.phase==='setup2')){
+    if((mode==='duel' && (duel.phase==='setup1'||duel.phase==='setup2')) || (mode==='remote' && remote.phase==='setup')){
       const confirmBtn = document.createElement('button');
       confirmBtn.className='btn primary'; confirmBtn.textContent='Valider mon placement';
-      confirmBtn.addEventListener('click', duelConfirmSetup);
+      if(mode==='remote' && remote.myReady) confirmBtn.disabled = true;
+      confirmBtn.addEventListener('click', ()=>{
+        if(mode==='remote') remoteConfirmSetup(); else duelConfirmSetup();
+      });
       actionBar.appendChild(confirmBtn);
     } else {
       const verifyBtn = document.createElement('button');
       verifyBtn.className='btn primary'; verifyBtn.textContent='Vérifier ma solution';
+      if(mode==='remote' && (!remote.myTurn || remote.phase!=='playing')) verifyBtn.disabled = true;
       verifyBtn.addEventListener('click', ()=>{
-        if(mode==='solo') soloVerify(); else duelVerify();
+        if(mode==='solo') soloVerify();
+        else if(mode==='remote') remoteVerify();
+        else duelVerify();
       });
       actionBar.appendChild(verifyBtn);
     }
@@ -1578,11 +1908,29 @@
     document.getElementById('toolFireBtn').classList.toggle('active-tool', toolMode==='fire');
     document.getElementById('toolPlaceBtn').classList.toggle('active-tool', toolMode==='place');
     document.getElementById('toolNotesBtn').classList.toggle('active-tool', toolMode==='notes');
-    const locked = mode==='duel' && (duel.phase==='setup1'||duel.phase==='setup2');
+    const locked = (mode==='duel' && (duel.phase==='setup1'||duel.phase==='setup2'))
+      || (mode==='remote' && remote.phase==='setup');
     document.getElementById('toolFireBtn').disabled = locked;
   }
 
   function render(){
+    const remotePanel = document.getElementById('remotePanel');
+    remotePanel.classList.toggle('hidden', mode!=='remote');
+
+    if(mode==='remote' && remote.phase==='connect'){
+      // pas encore connecté : rien à afficher côté plateau de jeu
+      document.getElementById('boardGrid').innerHTML = '';
+      document.getElementById('legend').innerHTML = '';
+      document.getElementById('palette').innerHTML = '';
+      const actionBar = document.getElementById('actionBar');
+      if(actionBar) actionBar.innerHTML = '';
+      document.getElementById('shotLog').innerHTML = '';
+      document.getElementById('statsBar').innerHTML = '';
+      document.getElementById('sidePanel').style.display = 'none';
+      renderBanners();
+      return;
+    }
+
     renderLegend();
     renderBoard();
     renderPalette();
@@ -1592,7 +1940,9 @@
     renderBanners();
     updateToolButtons();
     document.getElementById('sidePanel').style.display =
-      (mode==='duel' && (duel.phase==='setup1'||duel.phase==='setup2')) ? 'none' : 'block';
+      (mode==='duel' && (duel.phase==='setup1'||duel.phase==='setup2')) ? 'none'
+      : (mode==='remote' && remote.phase==='setup') ? 'none'
+      : 'block';
   }
 
   // ---------- Mémo des couleurs ----------
@@ -1661,6 +2011,43 @@
   });
 
   renderMemo();
+  // ---------- Contrôles du panneau distant ----------
+
+  document.getElementById('remoteHostBtn').addEventListener('click', ()=>{
+    showRemoteView('remoteHostStep1');
+  });
+  document.getElementById('remoteJoinBtn').addEventListener('click', ()=>{
+    showRemoteView('remoteGuestStep1');
+  });
+  document.getElementById('remoteGenerateOfferBtn').addEventListener('click', hostCreateOffer);
+  document.getElementById('hostFinalizeBtn').addEventListener('click', hostFinalizeConnection);
+  document.getElementById('guestJoinBtn').addEventListener('click', guestJoin);
+
+  function copyTextarea(id, statusId){
+    const el = document.getElementById(id);
+    el.select();
+    navigator.clipboard?.writeText(el.value).then(()=>{
+      if(statusId){
+        const s = document.getElementById(statusId);
+        const prev = s.textContent;
+        s.textContent = 'Copié !';
+        setTimeout(()=>{ if(s.textContent==='Copié !') s.textContent = prev; }, 1500);
+      }
+    }).catch(()=>{ document.execCommand('copy'); });
+  }
+  function shareText(text){
+    if(navigator.share){
+      navigator.share({ text }).catch(()=>{});
+    } else {
+      navigator.clipboard?.writeText(text);
+    }
+  }
+
+  document.getElementById('hostCopyOfferBtn').addEventListener('click', ()=>copyTextarea('hostOfferCode','hostStatus'));
+  document.getElementById('hostShareOfferBtn').addEventListener('click', ()=>shareText(document.getElementById('hostOfferCode').value));
+  document.getElementById('guestCopyAnswerBtn').addEventListener('click', ()=>copyTextarea('guestAnswerCode','guestStatus2'));
+  document.getElementById('guestShareAnswerBtn').addEventListener('click', ()=>shareText(document.getElementById('guestAnswerCode').value));
+
   setupTouchPlacement();
   newGame();
 })();
