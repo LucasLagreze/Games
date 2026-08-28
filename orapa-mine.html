@@ -574,8 +574,8 @@
     if(nSolid===0) return null; // aucun contact : la case est hors de la gemme
     if(BL==='boundary' && TR==='boundary' && solid(TL)!==solid(BR)) return 'slash';
     if(TL==='boundary' && BR==='boundary' && solid(TR)!==solid(BL)) return 'backslash';
-    // tout le reste (bord plat, coin, pointe qui ne fait qu'effleurer la case) : un mur —
-    // toute portion de gemme, même la pointe la plus fine, doit affecter le rayon.
+    if(nSolid===1 && [TL,TR,BL,BR].filter(x=>x==='boundary').length===1) return null; // simple contact ponctuel : pas une vraie surface, pas de mur
+    // tout le reste (bord plat qui coupe réellement la case) : un mur.
     return 'wall';
   }
 
@@ -837,6 +837,7 @@
       guessPlacements: [],
       notes: {},
       usedEntries: new Set(),
+      verifyAttempts: 0,
       won: false,
     };
     duel = null;
@@ -854,20 +855,23 @@
   }
 
   function soloVerify(){
+    solo.verifyAttempts++;
     const { correct, perGem } = scorePlacements(solo.hidden.placements, solo.guessPlacements);
     renderVerifyMarksByGem(perGem, solo.guessPlacements);
     document.getElementById('verifyResult').innerHTML =
-      `<span>${correct} / ${GEM_SET.length} gemmes correctement placées</span>`;
+      `<span>${correct} / ${GEM_SET.length} gemmes correctement placées</span>
+       <span style="opacity:0.65; margin-left:10px;">(tentative n° ${solo.verifyAttempts})</span>`;
+    renderStats();
     if(correct===GEM_SET.length){
       solo.won = true;
-      showWin('La mine est décodée !', `Tu as trouvé les ${GEM_SET.length} gemmes en ${solo.shots.length} rayon(s).`);
+      showWin('La mine est décodée !', `Tu as trouvé les ${GEM_SET.length} gemmes en ${solo.shots.length} rayon(s) et ${solo.verifyAttempts} tentative(s) de solution.`);
     }
   }
 
   // ---------- Mode Duel ----------
 
   function emptyPlayer(){
-    return { placements: [], guessPlacements: [], notes: {}, shots: [] };
+    return { placements: [], guessPlacements: [], notes: {}, shots: [], verifyAttempts: 0 };
   }
 
   function startDuelSetup(){
@@ -916,14 +920,17 @@
   function duelVerify(){
     const current = duel.phase==='turn1' ? 1 : 2;
     const opponent = current===1 ? 2 : 1;
+    duel.players[current].verifyAttempts++;
     const { correct, perGem } = scorePlacements(duel.players[opponent].placements, duel.players[current].guessPlacements);
     renderVerifyMarksByGem(perGem, duel.players[current].guessPlacements);
     document.getElementById('verifyResult').innerHTML =
-      `<span>${correct} / ${GEM_SET.length} gemmes correctement placées</span>`;
+      `<span>${correct} / ${GEM_SET.length} gemmes correctement placées</span>
+       <span style="opacity:0.65; margin-left:10px;">(tentative n° ${duel.players[current].verifyAttempts})</span>`;
+    renderStats();
 
     if(correct===GEM_SET.length){
       duel.phase='won'; duel.winner=current;
-      showWin(`Le Joueur ${current} gagne !`, `Il a percé le secret de la mine adverse.`);
+      showWin(`Le Joueur ${current} gagne !`, `Il a percé le secret de la mine adverse en ${duel.players[current].verifyAttempts} tentative(s) de solution.`);
     } else {
       setTimeout(()=>{ endDuelTurn(); }, 1400);
     }
@@ -1483,11 +1490,14 @@
     if(mode==='solo'){
       stat(solo.shots.length, 'Rayons envoyés');
       stat(solo.guessPlacements.length + '/' + GEM_SET.length, 'Hypothèses placées');
+      stat(solo.verifyAttempts, 'Tentatives de solution');
     } else {
       const current = duel.phase==='turn1' ? 1 : (duel.phase==='turn2' ? 2 : (duel.winner||'—'));
       stat('J' + current, 'Manche');
       stat(duel.players[1].shots.length, 'Tirs J1');
       stat(duel.players[2].shots.length, 'Tirs J2');
+      stat(duel.players[1].verifyAttempts, 'Tentatives J1');
+      stat(duel.players[2].verifyAttempts, 'Tentatives J2');
     }
   }
 
